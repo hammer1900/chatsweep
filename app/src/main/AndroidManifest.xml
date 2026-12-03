@@ -88,10 +88,6 @@
             android:theme="@style/Theme.CleanSweep"
             android:configChanges="locale|layoutDirection|uiMode|screenLayout|screenSize|smallestScreenSize"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Deep link for potential future integrations. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -100,6 +96,23 @@
                 <data
                     android:host="com.cleansweep"
                     android:scheme="app" />
+            </intent-filter>
+        </activity>
+
+        <!--
+        Gate 2 shell: reads WhatsApp's media tree and prints per-folder totals.
+        Deliberately plain Views, no Hilt, no Compose: it is scaffolding to prove
+        the scanner against the shell measurements, and it is replaced by the
+        X-ray screen at Gate 3.
+        -->
+        <activity
+            android:name="com.cleansweep.whatsapp.WhatsAppHomeActivity"
+            android:exported="true"
+            android:label="ChatSweep"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 

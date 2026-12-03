@@ -22,11 +22,17 @@ android {
         jvmToolchain(17)
     }
     signingConfigs {
-        create("release") {
-            // Retrieve keystore path and alias from gradle.properties
-            // Android Studio will prompt for passwords when generating signed builds.
-            storeFile = file(project.properties["CLEANSWEEP_RELEASE_STORE_FILE"] as String)
-            keyAlias = project.properties["CLEANSWEEP_RELEASE_KEY_ALIAS"] as String
+        // Upstream dereferences these unconditionally and NPEs for anyone who
+        // does not have them in gradle.properties. Only build the config when a
+        // keystore is actually supplied, so debug builds and F-Droid's
+        // reproducible builds work without local secrets.
+        val storeFilePath = project.findProperty("CLEANSWEEP_RELEASE_STORE_FILE") as String?
+        val storeAlias = project.findProperty("CLEANSWEEP_RELEASE_KEY_ALIAS") as String?
+        if (storeFilePath != null && storeAlias != null) {
+            create("release") {
+                storeFile = file(storeFilePath)
+                keyAlias = storeAlias
+            }
         }
     }
 
@@ -35,8 +41,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.cleansweep"
-        minSdk = 29
+        applicationId = "io.github.hammer1900.chatsweep"
+        minSdk = 30
         targetSdk = 36
         versionCode = 2
         versionName = "1.0.0"
@@ -51,7 +57,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
