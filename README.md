@@ -4,9 +4,13 @@ A storage cleaner for WhatsApp media on Android. It shows where the space went,
 then lets you clear it one file, one day, or one folder at a time, without
 guessing.
 
-**Status:** Gate 2 of a gated build. Forked from CleanSweep, scanner not wired up
-yet. The measurements that shaped this, and the build plan, live in the notes
-repository: `systemlogs/android/whatsapp-cleaner-plan-2026-12-03.md`.
+**Status:** Gate 3 of a gated build. The X-ray screen ranks WhatsApp's folders by
+size and shows the Root / Sent / Private split. Upstream CleanSweep's media
+sweep and duplicate engine are still present but not reachable.
+
+Repo: <https://github.com/hammer1900/chatsweep>. The measurements that shaped
+this, and the build plan, live in the notes repository:
+`systemlogs/android/whatsapp-cleaner-plan-2026-12-03.md`.
 
 Scope is deliberately narrow: WhatsApp media only, one package, no per-chat
 numbers, no Play Store. See `docs/adr/` for the decisions a future reader would

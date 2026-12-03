@@ -100,21 +100,28 @@
         </activity>
 
         <!--
-        Gate 2 shell: reads WhatsApp's media tree and prints per-folder totals.
-        Deliberately plain Views, no Hilt, no Compose: it is scaffolding to prove
-        the scanner against the shell measurements, and it is replaced by the
-        X-ray screen at Gate 3.
+        Gate 3: the X-ray. Read-only ranking of WhatsApp's media folders.
         -->
         <activity
-            android:name="com.cleansweep.whatsapp.WhatsAppHomeActivity"
+            android:name="com.cleansweep.whatsapp.XrayActivity"
             android:exported="true"
             android:label="ChatSweep"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            android:theme="@style/Theme.CleanSweep">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+        Gate 2 shell: reads WhatsApp's media tree and prints per-folder totals.
+        Kept as a diagnostics screen, no longer the launcher.
+        -->
+        <activity
+            android:name="com.cleansweep.whatsapp.WhatsAppHomeActivity"
+            android:exported="true"
+            android:label="ChatSweep (totals)"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <!--
         Foreground service for the Duplicate Media Scanner.
