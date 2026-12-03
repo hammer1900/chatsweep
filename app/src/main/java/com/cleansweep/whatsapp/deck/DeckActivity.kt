@@ -2,11 +2,14 @@ package com.cleansweep.whatsapp.deck
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
-import android.view.GestureDetector
+import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
@@ -28,16 +31,21 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
+import kotlin.math.abs
 
 /**
- * Gate 5: the deck. One file at a time, oldest first. Swipe left to trash, right
+ * Gate 5: the deck. One file at a time, oldest first. Drag left to trash, right
  * to keep, tap to play. Trash moves the file into quarantine, never deletes it,
  * and Undo puts it back.
+ *
+ * The card follows the finger, tilts, stamps TRASH/KEEP as you pull, then flies
+ * off. The next card's image is prefetched so the swap is not a blank flash.
  *
  * Safety rules enforced here, not just documented:
  *  - only files under WhatsAppStorage.mediaRoot can be moved;
  *  - a missing file is skipped rather than treated as an error;
- *  - every trash is reversible until the 24-hour purge.
+ *  - every trash is reversible until the 24-hour purge;
+ *  - gestures only start on the card, so pressing Trash never also plays the file.
  */
 class DeckActivity : Activity() {
 
@@ -52,16 +60,27 @@ class DeckActivity : Activity() {
 
     private lateinit var header: TextView
     private lateinit var footer: TextView
+    private lateinit var card: FrameLayout
     private lateinit var poster: ImageView
     private lateinit var placeholder: TextView
-    private lateinit var preview: FrameLayout
     private lateinit var video: VideoView
     private lateinit var undoButton: Button
+    private lateinit var trashStamp: TextView
+    private lateinit var keepStamp: TextView
 
-    private lateinit var gestureDetector: GestureDetector
+    // Drag state
+    private var tracking = false
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private var velocity: VelocityTracker? = null
+    private var animating = false
 
-    /** True when the current gesture started on the header or the buttons. */
-    private var gestureIgnored = false
+    /** Tiny cache so the next card is already decoded when the current one leaves. */
+    private val bitmaps = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean =
+            size > 3
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,133 +91,209 @@ class DeckActivity : Activity() {
         }.getOrDefault(MediaFolder.VIDEO)
         decisions = DecisionStore(File(filesDir, "decisions.tsv"))
         quarantine = Quarantine(File(getExternalFilesDir(null), "quarantine")).ensure()
+        velocity = VelocityTracker.obtain()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 64, 32, 40)
+            setPadding(28, 56, 28, 32)
         }
 
         header = TextView(this).apply {
             textSize = 13f
-            typeface = android.graphics.Typeface.MONOSPACE
+            typeface = Typeface.MONOSPACE
         }
         root.addView(header)
 
-        val preview = FrameLayout(this).apply {
+        card = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             )
-            setPadding(0, 16, 0, 16)
+            setPadding(0, 12, 0, 12)
         }
-        this.preview = preview
 
         poster = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        preview.addView(
-            poster,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
+        card.addView(poster, matchParent())
 
         placeholder = TextView(this).apply {
             textSize = 15f
-            gravity = android.view.Gravity.CENTER
+            gravity = Gravity.CENTER
             visibility = View.GONE
         }
-        preview.addView(
-            placeholder,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
+        card.addView(placeholder, matchParent())
 
         video = VideoView(this).apply {
             visibility = View.GONE
+            isClickable = false
+            isFocusable = false
         }
-        preview.addView(
-            video,
+        card.addView(video, matchParent())
+
+        trashStamp = stamp("TRASH", Color.parseColor("#FF5252")).apply {
+            rotation = -14f
+            alpha = 0f
+        }
+        card.addView(
+            trashStamp,
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START
+            ).apply { setMargins(36, 36, 0, 0) }
         )
 
-        root.addView(preview)
-
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        keepStamp = stamp("KEEP", Color.parseColor("#69F0AE")).apply {
+            rotation = 14f
+            alpha = 0f
         }
+        card.addView(
+            keepStamp,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.END
+            ).apply { setMargins(0, 36, 36, 0) }
+        )
+
+        root.addView(card)
+
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         buttons.addView(Button(this).apply {
             text = "Trash"
-            setOnClickListener { trashCurrent() }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            setOnClickListener { animateOut(-1) }
+        }, weight())
         undoButton = Button(this).apply {
             text = "Undo"
             isEnabled = false
-            setOnClickListener { undo() }
         }
-        buttons.addView(undoButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        undoButton.setOnClickListener { undo() }
+        buttons.addView(undoButton, weight())
         buttons.addView(Button(this).apply {
             text = "Keep"
-            setOnClickListener { keepCurrent() }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            setOnClickListener { animateOut(1) }
+        }, weight())
         root.addView(buttons)
 
         footer = TextView(this).apply {
             textSize = 12f
-            setPadding(0, 16, 0, 0)
+            setPadding(0, 12, 0, 0)
         }
         root.addView(footer)
 
         root.addView(TextView(this).apply {
-            text = "swipe: left trash · right keep · tap: play/pause"
+            text = "drag: left trash · right keep · tap: play/pause"
             textSize = 11f
-            setPadding(0, 10, 0, 0)
+            setPadding(0, 8, 0, 0)
         })
 
         setContentView(root)
         updateFooter()
 
-        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(
-                e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float
-            ): Boolean {
-                if (kotlin.math.abs(velocityX) < SWIPE_VELOCITY) return false
-                if (velocityX < 0) trashCurrent() else keepCurrent()
-                return true
-            }
-
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                togglePlayback()
-                return true
-            }
-        })
-
         thread { loadQueue() }
     }
 
+    // ------------------------------------------------------------------ input
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        // Only gestures that start on the preview count. Without this, every tap
-        // on Trash/Keep also reached onSingleTapConfirmed, which started playback
-        // on the file that was about to be moved, and the player then reported
-        // "Can't play this video".
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            gestureIgnored = ev.y < preview.top || ev.y > preview.bottom
+        val onCard = ev.y >= card.top && ev.y <= card.bottom
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tracking = onCard && !animating && index < queue.size
+                if (tracking) {
+                    downX = ev.x
+                    downY = ev.y
+                    downTime = ev.eventTime
+                    velocity?.clear()
+                    velocity?.addMovement(ev)
+                    card.animate().cancel()
+                }
+            }
+
+            MotionEvent.ACTION_MOVE -> if (tracking) {
+                velocity?.addMovement(ev)
+                val dx = ev.x - downX
+                card.translationX = dx
+                card.rotation = (dx / card.width.coerceAtLeast(1)) * MAX_ROTATION
+                showStamps(dx)
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (tracking) {
+                tracking = false
+                velocity?.addMovement(ev)
+                velocity?.computeCurrentVelocity(1000)
+                val dx = card.translationX
+                val vx = velocity?.xVelocity ?: 0f
+                val width = card.width.coerceAtLeast(1)
+                val travelled = abs(ev.x - downX) + abs(ev.y - downY)
+                val isTap = travelled < TAP_SLOP && ev.eventTime - downTime < TAP_MS
+
+                when {
+                    ev.actionMasked == MotionEvent.ACTION_CANCEL -> springBack()
+                    dx < -width * DRAG_COMMIT || vx < -FLING_VELOCITY -> animateOut(-1)
+                    dx > width * DRAG_COMMIT || vx > FLING_VELOCITY -> animateOut(1)
+                    isTap -> {
+                        springBack()
+                        togglePlayback()
+                    }
+                    else -> springBack()
+                }
+            }
         }
-        if (!gestureIgnored) gestureDetector.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
+    }
+
+    private fun animateOut(direction: Int) {
+        if (animating || index >= queue.size) return
+        animating = true
+        val width = card.width.coerceAtLeast(1)
+
+        card.animate()
+            .translationX(direction * width * 1.6f)
+            .rotation(direction * MAX_ROTATION * 1.8f)
+            .setDuration(FLY_MS)
+            .withEndAction {
+                resetCard()
+                if (direction < 0) trashCurrent() else keepCurrent()
+                animating = false
+            }
+            .start()
+    }
+
+    private fun springBack() {
+        card.animate()
+            .translationX(0f)
+            .rotation(0f)
+            .setDuration(SPRING_MS)
+            .start()
+        trashStamp.animate().alpha(0f).setDuration(SPRING_MS).start()
+        keepStamp.animate().alpha(0f).setDuration(SPRING_MS).start()
+    }
+
+    private fun resetCard() {
+        card.translationX = 0f
+        card.rotation = 0f
+        trashStamp.alpha = 0f
+        keepStamp.alpha = 0f
+    }
+
+    private fun showStamps(dx: Float) {
+        val threshold = card.width.coerceAtLeast(1) * DRAG_COMMIT
+        val strength = (abs(dx) / threshold).coerceIn(0f, 1f)
+        if (dx < 0) {
+            trashStamp.alpha = strength
+            keepStamp.alpha = 0f
+        } else {
+            keepStamp.alpha = strength
+            trashStamp.alpha = 0f
+        }
     }
 
     // ------------------------------------------------------------------ loading
 
     private fun loadQueue() {
         val scanner = WhatsAppScanner(mediaRoot)
-        val all = scanner.files(folder)
-        val pending = all.filterNot {
+        val pending = scanner.files(folder).filterNot {
             decisions.isDecided(DecisionStore.key(it.path, it.sizeBytes, it.modifiedAt))
         }
         runOnUiThread {
@@ -210,17 +305,19 @@ class DeckActivity : Activity() {
 
     private fun show() {
         stopPlayback()
+        resetCard()
 
         if (index >= queue.size) {
             header.text = "Nothing left in ${folder.label}"
             poster.setImageDrawable(null)
+            placeholder.text = ""
+            placeholder.visibility = View.GONE
             updateFooter()
             return
         }
 
         val current = queue[index]
         if (!File(current.path).isFile) {
-            // WhatsApp may have removed it since the scan.
             index++
             show()
             return
@@ -239,40 +336,41 @@ class DeckActivity : Activity() {
         }
 
         loadPoster(current)
+        prefetchNext()
         updateFooter()
     }
 
     private fun loadPoster(file: MediaFile) {
+        val kind = kindOf(file.path)
         poster.setImageDrawable(null)
         placeholder.visibility = View.GONE
-        val expected = file.path
 
-        when (kindOf(expected)) {
+        when (kind) {
             Kind.IMAGE -> {
-                thread {
-                    val bitmap = decodeSampled(expected)
-                    runOnUiThread {
-                        if (index < queue.size && queue[index].path == expected) {
-                            poster.setImageBitmap(bitmap)
+                val cached = bitmaps[file.path]
+                if (cached != null) {
+                    poster.setImageBitmap(cached)
+                } else {
+                    thread {
+                        val bitmap = decodeSampled(file.path)
+                        runOnUiThread {
+                            if (bitmap != null) putBitmap(file.path, bitmap)
+                            if (isCurrent(file.path)) poster.setImageBitmap(bitmap)
                         }
                     }
                 }
             }
 
             Kind.VIDEO -> {
-                thread {
-                    val retriever = MediaMetadataRetriever()
-                    val bitmap: Bitmap? = try {
-                        retriever.setDataSource(expected)
-                        retriever.getFrameAtTime(1_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    } catch (e: Exception) {
-                        null
-                    } finally {
-                        runCatching { retriever.release() }
-                    }
-                    runOnUiThread {
-                        if (index < queue.size && queue[index].path == expected) {
-                            poster.setImageBitmap(bitmap)
+                val cached = bitmaps[file.path]
+                if (cached != null) {
+                    poster.setImageBitmap(cached)
+                } else {
+                    thread {
+                        val bitmap = frameOf(file.path)
+                        runOnUiThread {
+                            if (bitmap != null) putBitmap(file.path, bitmap)
+                            if (isCurrent(file.path)) poster.setImageBitmap(bitmap)
                         }
                     }
                 }
@@ -290,19 +388,27 @@ class DeckActivity : Activity() {
         }
     }
 
-    /** Downsample large photos so a 12 MP image does not blow the heap. */
-    private fun decodeSampled(path: String): Bitmap? {
-        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeFile(path, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= TARGET_PX ||
-            bounds.outHeight / (sample * 2) >= TARGET_PX
-        ) {
-            sample *= 2
+    /** Decode the next couple of cards while the user is looking at this one. */
+    private fun prefetchNext() {
+        for (offset in 1..2) {
+            val upcoming = queue.getOrNull(index + offset) ?: continue
+            if (bitmaps.containsKey(upcoming.path)) continue
+            val kind = kindOf(upcoming.path)
+            if (kind != Kind.IMAGE && kind != Kind.VIDEO) continue
+            thread {
+                val bitmap = if (kind == Kind.IMAGE) decodeSampled(upcoming.path)
+                else frameOf(upcoming.path)
+                if (bitmap != null) runOnUiThread { putBitmap(upcoming.path, bitmap) }
+            }
         }
-        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-        return runCatching { android.graphics.BitmapFactory.decodeFile(path, options) }.getOrNull()
     }
+
+    private fun putBitmap(path: String, bitmap: Bitmap) {
+        bitmaps[path] = bitmap
+    }
+
+    private fun isCurrent(path: String): Boolean =
+        index < queue.size && queue[index].path == path
 
     // ------------------------------------------------------------------ actions
 
@@ -332,6 +438,7 @@ class DeckActivity : Activity() {
 
         decisions.record(keyOf(current), Verdict.TRASH, System.currentTimeMillis())
         history.addLast(entry to current)
+        bitmaps.remove(current.path)
         index++
         show()
     }
@@ -392,6 +499,13 @@ class DeckActivity : Activity() {
         stopPlayback()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        velocity?.recycle()
+        velocity = null
+        bitmaps.clear()
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private fun updateFooter() {
@@ -418,6 +532,50 @@ class DeckActivity : Activity() {
         }
     }
 
+    private fun frameOf(path: String): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(path)
+            retriever.getFrameAtTime(1_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } catch (e: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun decodeSampled(path: String): Bitmap? {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(path, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= TARGET_PX ||
+            bounds.outHeight / (sample * 2) >= TARGET_PX
+        ) {
+            sample *= 2
+        }
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        return runCatching { android.graphics.BitmapFactory.decodeFile(path, options) }.getOrNull()
+    }
+
+    private fun stamp(text: String, color: Int): TextView = TextView(this).apply {
+        this.text = text
+        setTextColor(color)
+        textSize = 30f
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.12f
+        setPadding(28, 12, 28, 12)
+        setBackgroundColor((color and 0x00FFFFFF) or 0x22000000)
+    }
+
+    private fun matchParent() = FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        FrameLayout.LayoutParams.MATCH_PARENT
+    )
+
+    private fun weight() = LinearLayout.LayoutParams(
+        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+    )
+
     private fun keyOf(file: MediaFile): String =
         DecisionStore.key(file.path, file.sizeBytes, file.modifiedAt)
 
@@ -439,7 +597,13 @@ class DeckActivity : Activity() {
 
     private companion object {
         const val EXTRA_FOLDER = "folder"
-        const val SWIPE_VELOCITY = 700f
+        const val MAX_ROTATION = 11f
+        const val DRAG_COMMIT = 0.28f
+        const val FLING_VELOCITY = 900f
+        const val TAP_SLOP = 24f
+        const val TAP_MS = 250L
+        const val FLY_MS = 180L
+        const val SPRING_MS = 160L
         const val TARGET_PX = 1080
     }
 }
