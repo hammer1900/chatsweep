@@ -100,6 +100,15 @@
         </activity>
 
         <!--
+        Gate 4: the safety net. Lists quarantined files, restores them, and purges.
+        -->
+        <activity
+            android:name="com.cleansweep.whatsapp.quarantine.QuarantineActivity"
+            android:exported="true"
+            android:label="Quarantine"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!--
         Gate 3: the X-ray. Read-only ranking of WhatsApp's media folders.
         -->
         <activity

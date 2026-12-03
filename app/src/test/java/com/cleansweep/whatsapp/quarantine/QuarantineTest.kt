@@ -85,6 +85,20 @@ class QuarantineTest {
     }
 
     @Test
+    fun `purgeAll also clears orphans from an interrupted move`() {
+        val q = quarantine()
+        q.ensure()
+        val orphan = File(tmp.root, "quarantine/123-interrupted.mp4").apply { writeBytes(ByteArray(9)) }
+        q.moveIn(source("media/e.mp4", ByteArray(4)), now = 1L)
+
+        val purged = q.purgeAll()
+
+        assertEquals(2, purged)
+        assertFalse(orphan.exists())
+        assertTrue(q.entries().isEmpty())
+    }
+
+    @Test
     fun `the journal is readable by a fresh instance`() {
         val first = quarantine()
         val entry = first.moveIn(source("media/d.mp4", ByteArray(64)), now = 42L)!!

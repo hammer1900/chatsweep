@@ -95,10 +95,25 @@ class Quarantine(private val root: File) {
         val original = File(entry.originalPath)
         original.parentFile?.mkdirs()
 
-        return if (stored.renameTo(original)) {
+        if (stored.renameTo(original)) {
             removeJournalEntry(entry.id)
-            true
-        } else {
+            return true
+        }
+
+        // Rename can fail across filesystems, so fall back to copying and then
+        // dropping the quarantined copy. Never remove it before the copy lands.
+        return try {
+            copy(stored, original)
+            if (stored.delete()) {
+                removeJournalEntry(entry.id)
+                true
+            } else {
+                // Copy succeeded but the duplicate could not be removed: leave the
+                // journal entry so the file is not silently lost track of.
+                false
+            }
+        } catch (e: IOException) {
+            original.delete()
             false
         }
     }
@@ -115,7 +130,20 @@ class Quarantine(private val root: File) {
         return purged
     }
 
-    fun purgeAll(): Int = purgeOlderThan(Long.MAX_VALUE)
+    /** Purge everything: journal entries and files no entry claims. */
+    fun purgeAll(): Int = purgeOlderThan(Long.MAX_VALUE) + purgeOrphans()
+
+    /**
+     * Delete unclaimed files. These can only come from an interrupted move, and
+     * they live in our own folder, so they are safe to drop.
+     */
+    fun purgeOrphans(): Int {
+        var purged = 0
+        for (file in orphans()) {
+            if (file.delete()) purged++
+        }
+        return purged
+    }
 
     /** Files in the folder that no journal entry claims, e.g. after a crash. */
     fun orphans(): List<File> {
