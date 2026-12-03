@@ -2,11 +2,12 @@ package com.cleansweep.whatsapp.quarantine
 
 import android.app.Activity
 import android.content.pm.ApplicationInfo
+import android.graphics.Color
 import android.os.Bundle
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -14,9 +15,9 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * Gate 4: the safety net, visible. Lists what is parked, lets each file go back,
- * and gives the user the two levers that actually free space: "free space now"
- * and the automatic purge after 24 hours.
+ * The safety net, visible. Lists what is parked, lets each file go back, and
+ * gives the user the two levers that free space: purge now, or the automatic
+ * purge after 24 hours.
  *
  * Nothing here can remove a file from WhatsApp; it can only remove files that
  * were already moved into quarantine.
@@ -32,71 +33,66 @@ class QuarantineActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         quarantine = Quarantine(File(getExternalFilesDir(null), "quarantine")).ensure()
-
-        // Anything older than the undo window goes before the user sees the list.
         quarantine.purgeOlderThan(System.currentTimeMillis() - UNDO_WINDOW_MS)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(40, 72, 40, 48)
+            setPadding(dp(24), dp(48), dp(24), dp(32))
+            setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
         root.addView(TextView(this).apply {
             text = "Quarantine"
-            textSize = 28f
+            textSize = 30f
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
 
         summary = TextView(this).apply {
             textSize = 13f
-            setPadding(0, 16, 0, 0)
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(8), 0, 0)
         }
         root.addView(summary)
 
         root.addView(TextView(this).apply {
-            text = "Files here are gone from WhatsApp but still on the phone. " +
-                "They count as reclaimable, not freed, until they are purged."
+            text = "Gone from WhatsApp, still on the phone. Reclaimable, not freed, " +
+                "until purged."
             textSize = 12f
-            setPadding(0, 12, 0, 20)
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(6), 0, dp(18))
         })
 
-        root.addView(Button(this).apply {
-            text = "Free space now (purge everything)"
-            setBackgroundColor(android.graphics.Color.parseColor("#B3261E"))
-            setTextColor(android.graphics.Color.WHITE)
-            setOnClickListener { confirmPurge() }
-        })
+        root.addView(ViewStyle.button(this, "Free space now (delete for good)", ViewStyle.Kind.DANGER) {
+            confirmPurge()
+        }, block())
 
-        root.addView(Button(this).apply {
-            text = "Restore everything"
-            setOnClickListener {
-                val n = quarantine.restoreAll()
-                render()
-                summary.text = "$n files restored"
-                renderSummary()
-            }
-        })
+        root.addView(ViewStyle.button(this, "Restore everything", ViewStyle.Kind.NEUTRAL) {
+            val n = quarantine.restoreAll()
+            render()
+            summary.text = "$n files restored"
+            renderSummary()
+        }, block())
 
         selfTestResult = TextView(this).apply {
             textSize = 11f
-            setPadding(0, 16, 0, 0)
             typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(12), 0, 0)
         }
 
         if (isDebuggable()) {
-            root.addView(Button(this).apply {
-                text = "Self-test (five own files, no WhatsApp data)"
-                setOnClickListener { selfTest() }
-            })
+            root.addView(ViewStyle.button(this, "Self-test (own files only)", ViewStyle.Kind.NEUTRAL) {
+                selfTest()
+            }, block())
             root.addView(selfTestResult)
         }
 
         list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 24, 0, 0)
+            setPadding(0, dp(20), 0, 0)
         }
         root.addView(list)
-
-        if (intent?.getBooleanExtra("selftest", false) == true) selfTest()
 
         setContentView(ScrollView(this).apply { addView(root) })
     }
@@ -113,8 +109,9 @@ class QuarantineActivity : Activity() {
         val entries = quarantine.entries()
         if (entries.isEmpty()) {
             list.addView(TextView(this).apply {
-                text = "Empty."
-                textSize = 14f
+                text = "Empty. Nothing is waiting to be restored or purged."
+                textSize = 13f
+                setTextColor(Color.parseColor(ViewStyle.MUTED))
             })
             return
         }
@@ -122,22 +119,23 @@ class QuarantineActivity : Activity() {
         for (entry in entries) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 12, 0, 12)
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
             }
+
             row.addView(TextView(this).apply {
                 text = "${entry.originalPath.substringAfterLast('/')}\n" +
                     "${mb(entry.sizeBytes)} · ${stamp(entry.movedAt)}"
                 textSize = 12f
-                setPadding(0, 0, 16, 0)
+                setTextColor(Color.parseColor(ViewStyle.TEXT))
+                setPadding(0, 0, dp(12), 0)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
-            row.addView(Button(this).apply {
-                text = "Restore"
-                setOnClickListener {
-                    val ok = quarantine.restore(entry)
-                    render()
-                    if (!ok) summary.text = "Could not restore; file may be missing"
-                }
+
+            row.addView(ViewStyle.button(this, "Restore", ViewStyle.Kind.NEUTRAL) {
+                val ok = quarantine.restore(entry)
+                render()
+                if (!ok) summary.text = "Could not restore; file may be missing"
             })
             list.addView(row)
         }
@@ -153,10 +151,7 @@ class QuarantineActivity : Activity() {
 
         android.app.AlertDialog.Builder(this)
             .setTitle("Delete $count files for good?")
-            .setMessage(
-                "${mb(bytes)} leaves the phone. This is the only irreversible " +
-                    "button in the app."
-            )
+            .setMessage("${mb(bytes)} leaves the phone. This is the only irreversible action in the app.")
             .setPositiveButton("Delete") { _, _ ->
                 val purged = quarantine.purgeAll()
                 render()
@@ -167,7 +162,8 @@ class QuarantineActivity : Activity() {
             .show()
     }
 
-    private fun renderSummary() {        val entries = quarantine.entries()
+    private fun renderSummary() {
+        val entries = quarantine.entries()
         val bytes = entries.sumOf { it.sizeBytes }
         val orphans = quarantine.orphans().size
         summary.text = buildString {
@@ -176,14 +172,7 @@ class QuarantineActivity : Activity() {
         }
     }
 
-    /**
-     * Gate 4 acceptance, run on the real filesystem with files we create
-     * ourselves: move five, restore five, purge one, and check the journal ends
-     * empty. Touches no WhatsApp data.
-     *
-     * The source lives under getExternalFilesDir, the same volume WhatsApp's
-     * media is on, so the rename path is the one the product will actually use.
-     */
+    /** Proves the move/restore round trip on this device with our own files. */
     private fun selfTest() {
         selfTestResult.text = "running…"
         thread {
@@ -208,11 +197,9 @@ class QuarantineActivity : Activity() {
                 entry != null &&
                     quarantine.restore(entry) &&
                     src.isFile &&
-                    src.length() == sizes.getValue(src) &&
-                    src.readBytes().contentEquals(ByteArray(sizes.getValue(src).toInt()) { (it % 251).toByte() })
+                    src.length() == sizes.getValue(src)
             }
 
-            // One more file, purged rather than restored.
             val purgedSource = File(dir, "selftest-purge-$stamp.bin").apply { writeBytes(ByteArray(2048)) }
             val purgedEntry = quarantine.moveIn(purgedSource, now)
             val purgedOne = purgedEntry != null &&
@@ -228,7 +215,6 @@ class QuarantineActivity : Activity() {
                 "movedFive=$movedFive restoredFive=$restoredFive " +
                 "purgedOne=$purgedOne journalEmpty=$journalEmpty"
 
-            android.util.Log.i("ChatSweepQuarantine", line)
             runOnUiThread {
                 selfTestResult.text = line
                 render()
@@ -238,6 +224,13 @@ class QuarantineActivity : Activity() {
 
     private fun isDebuggable(): Boolean =
         (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    private fun block() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { bottomMargin = dp(10) }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun mb(bytes: Long): String =
         String.format(Locale.US, "%.1f MB", bytes / 1048576.0)

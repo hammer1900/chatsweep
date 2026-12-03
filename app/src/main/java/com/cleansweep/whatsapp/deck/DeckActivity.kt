@@ -28,6 +28,7 @@ import com.cleansweep.whatsapp.decisions.FileHash
 import com.cleansweep.whatsapp.decisions.Verdict
 import com.cleansweep.whatsapp.quarantine.Quarantine
 import com.cleansweep.whatsapp.quarantine.QuarantinedFile
+import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,6 +85,7 @@ class DeckActivity : Activity() {
     private lateinit var placeholder: TextView
     private lateinit var video: VideoView
     private lateinit var undoButton: Button
+    private lateinit var emptyButton: Button
     private lateinit var trashStamp: TextView
     private lateinit var keepStamp: TextView
 
@@ -117,11 +119,13 @@ class DeckActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 48, 28, 28)
+            setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
         header = TextView(this).apply {
             textSize = 13f
             typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
         }
         root.addView(header)
 
@@ -137,7 +141,7 @@ class DeckActivity : Activity() {
 
         duplicateHint = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.parseColor("#FFD54F"))
+            setTextColor(Color.parseColor(ViewStyle.WARNING))
             setPadding(0, 8, 0, 0)
             visibility = View.GONE
             setOnClickListener { animateOut(-1) }
@@ -197,24 +201,26 @@ class DeckActivity : Activity() {
         root.addView(card)
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(Button(this).apply {
-            text = "Trash"
-            setOnClickListener { animateOut(-1) }
-        }, weight())
-        undoButton = Button(this).apply {
-            text = "Undo"
-            isEnabled = false
-        }
-        undoButton.setOnClickListener { undo() }
-        buttons.addView(undoButton, weight())
-        buttons.addView(Button(this).apply {
-            text = "Keep"
-            setOnClickListener { animateOut(1) }
-        }, weight())
+        buttons.addView(
+            ViewStyle.button(this, "Trash", ViewStyle.Kind.DANGER_OUTLINE) { animateOut(-1) },
+            weight(endMargin = 8)
+        )
+        undoButton = ViewStyle.button(this, "Undo", ViewStyle.Kind.NEUTRAL) { undo() }
+        undoButton.isEnabled = false
+        buttons.addView(undoButton, weight(endMargin = 8))
+        buttons.addView(
+            ViewStyle.button(this, "Keep", ViewStyle.Kind.PRIMARY) { animateOut(1) },
+            weight()
+        )
         root.addView(buttons)
+
+        emptyButton = ViewStyle.button(this, "Back to X-ray", ViewStyle.Kind.NEUTRAL) { finish() }
+        emptyButton.visibility = View.GONE
+        root.addView(emptyButton, block())
 
         footer = TextView(this).apply {
             textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(0, 10, 0, 0)
         }
         root.addView(footer)
@@ -222,6 +228,7 @@ class DeckActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "drag: left trash · right keep · tap: play/pause"
             textSize = 11f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(0, 6, 0, 0)
         })
 
@@ -289,6 +296,10 @@ class DeckActivity : Activity() {
             .rotation(direction * MAX_ROTATION * 1.8f)
             .setDuration(FLY_MS)
             .withEndAction {
+                card.performHapticFeedback(
+                    if (direction < 0) android.view.HapticFeedbackConstants.REJECT
+                    else android.view.HapticFeedbackConstants.CONFIRM
+                )
                 resetCard()
                 if (direction < 0) trashCurrent() else keepCurrent()
                 animating = false
@@ -405,6 +416,7 @@ class DeckActivity : Activity() {
         }
 
         duplicateHint.visibility = View.GONE
+        emptyButton.visibility = View.GONE
         loadPoster(current)
         prefetchNext()
         checkDuplicate(current)
@@ -418,6 +430,7 @@ class DeckActivity : Activity() {
         poster.visibility = View.VISIBLE
         placeholder.text = "You are caught up.\nNew files will appear here as they arrive."
         placeholder.visibility = View.VISIBLE
+        emptyButton.visibility = View.VISIBLE
         updateTabs()
         updateFooter()
     }
@@ -430,7 +443,7 @@ class DeckActivity : Activity() {
     }
 
     private fun styleTab(view: TextView, active: Boolean) {
-        view.setTextColor(if (active) Color.parseColor("#D0BCFF") else Color.parseColor("#8A8A8A"))
+        view.setTextColor(Color.parseColor(if (active) ViewStyle.PRIMARY else ViewStyle.MUTED))
         view.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
@@ -699,7 +712,10 @@ class DeckActivity : Activity() {
 
     private fun tabView(): TextView = TextView(this).apply {
         textSize = 15f
-        setPadding(0, 8, 40, 8)
+        setTextColor(Color.parseColor(ViewStyle.MUTED))
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(48)
+        setPadding(0, dp(8), dp(32), dp(8))
     }
 
     private fun stamp(text: String, color: Int): TextView = TextView(this).apply {
@@ -717,9 +733,15 @@ class DeckActivity : Activity() {
         FrameLayout.LayoutParams.MATCH_PARENT
     )
 
-    private fun weight() = LinearLayout.LayoutParams(
+    private fun weight(endMargin: Int = 0) = LinearLayout.LayoutParams(
         0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-    )
+    ).apply { marginEnd = dp(endMargin) }
+
+    private fun block() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { topMargin = dp(12) }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun keyOf(file: MediaFile): String =
         DecisionStore.key(file.path, file.sizeBytes, file.modifiedAt)
