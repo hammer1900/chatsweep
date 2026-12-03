@@ -1,12 +1,30 @@
-# Android
+# Android / Gradle
 build/
 .gradle/
 local.properties
+output-metadata.json
+
+# IDE
 *.iml
 .idea/
+.kotlin/
 captures/
-.externalNativeBuild
-.cxx
+.externalNativeBuild/
+.cxx/
+
+# Build output
 *.apk
 *.aab
+*.hprof
+*.log
+
+# Secrets and signing
+*.jks
 *.keystore
+google-services.json
+
+# Misc
+*.bck
+/app/release/baselineProfiles/
+
+# NOTE: do not ignore *.sh — tools/measure-whatsapp.sh is a tracked script.
