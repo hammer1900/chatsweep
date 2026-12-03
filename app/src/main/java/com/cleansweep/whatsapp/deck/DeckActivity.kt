@@ -53,10 +53,15 @@ class DeckActivity : Activity() {
     private lateinit var header: TextView
     private lateinit var footer: TextView
     private lateinit var poster: ImageView
+    private lateinit var placeholder: TextView
+    private lateinit var preview: FrameLayout
     private lateinit var video: VideoView
     private lateinit var undoButton: Button
 
     private lateinit var gestureDetector: GestureDetector
+
+    /** True when the current gesture started on the header or the buttons. */
+    private var gestureIgnored = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,12 +90,26 @@ class DeckActivity : Activity() {
             )
             setPadding(0, 16, 0, 16)
         }
+        this.preview = preview
 
         poster = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         preview.addView(
             poster,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        placeholder = TextView(this).apply {
+            textSize = 15f
+            gravity = android.view.Gravity.CENTER
+            visibility = View.GONE
+        }
+        preview.addView(
+            placeholder,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -163,7 +182,14 @@ class DeckActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        gestureDetector.onTouchEvent(ev)
+        // Only gestures that start on the preview count. Without this, every tap
+        // on Trash/Keep also reached onSingleTapConfirmed, which started playback
+        // on the file that was about to be moved, and the player then reported
+        // "Can't play this video".
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            gestureIgnored = ev.y < preview.top || ev.y > preview.bottom
+        }
+        if (!gestureIgnored) gestureDetector.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
     }
 
@@ -218,23 +244,64 @@ class DeckActivity : Activity() {
 
     private fun loadPoster(file: MediaFile) {
         poster.setImageDrawable(null)
+        placeholder.visibility = View.GONE
         val expected = file.path
-        thread {
-            val retriever = MediaMetadataRetriever()
-            val bitmap: Bitmap? = try {
-                retriever.setDataSource(expected)
-                retriever.getFrameAtTime(1_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            } catch (e: Exception) {
-                null
-            } finally {
-                runCatching { retriever.release() }
-            }
-            runOnUiThread {
-                if (index < queue.size && queue[index].path == expected) {
-                    poster.setImageBitmap(bitmap)
+
+        when (kindOf(expected)) {
+            Kind.IMAGE -> {
+                thread {
+                    val bitmap = decodeSampled(expected)
+                    runOnUiThread {
+                        if (index < queue.size && queue[index].path == expected) {
+                            poster.setImageBitmap(bitmap)
+                        }
+                    }
                 }
             }
+
+            Kind.VIDEO -> {
+                thread {
+                    val retriever = MediaMetadataRetriever()
+                    val bitmap: Bitmap? = try {
+                        retriever.setDataSource(expected)
+                        retriever.getFrameAtTime(1_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    } catch (e: Exception) {
+                        null
+                    } finally {
+                        runCatching { retriever.release() }
+                    }
+                    runOnUiThread {
+                        if (index < queue.size && queue[index].path == expected) {
+                            poster.setImageBitmap(bitmap)
+                        }
+                    }
+                }
+            }
+
+            Kind.AUDIO -> {
+                placeholder.text = "Audio · tap to play"
+                placeholder.visibility = View.VISIBLE
+            }
+
+            Kind.OTHER -> {
+                placeholder.text = "No preview"
+                placeholder.visibility = View.VISIBLE
+            }
         }
+    }
+
+    /** Downsample large photos so a 12 MP image does not blow the heap. */
+    private fun decodeSampled(path: String): Bitmap? {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(path, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= TARGET_PX ||
+            bounds.outHeight / (sample * 2) >= TARGET_PX
+        ) {
+            sample *= 2
+        }
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        return runCatching { android.graphics.BitmapFactory.decodeFile(path, options) }.getOrNull()
     }
 
     // ------------------------------------------------------------------ actions
@@ -286,6 +353,8 @@ class DeckActivity : Activity() {
     private fun togglePlayback() {
         if (index >= queue.size) return
         val current = queue[index]
+        val kind = kindOf(current.path)
+        if (kind != Kind.VIDEO && kind != Kind.AUDIO) return
 
         if (video.visibility == View.VISIBLE && video.isPlaying) {
             video.pause()
@@ -296,6 +365,12 @@ class DeckActivity : Activity() {
             return
         }
 
+        video.setOnErrorListener { _, _, _ ->
+            header.text = "Cannot play this file"
+            video.visibility = View.GONE
+            poster.visibility = View.VISIBLE
+            true
+        }
         video.visibility = View.VISIBLE
         video.setVideoPath(current.path)
         video.setOnPreparedListener { mp ->
@@ -331,6 +406,18 @@ class DeckActivity : Activity() {
         return path.startsWith("$root/")
     }
 
+    private enum class Kind { IMAGE, VIDEO, AUDIO, OTHER }
+
+    private fun kindOf(path: String): Kind {
+        val ext = path.substringAfterLast('.', "").lowercase(Locale.US)
+        return when (ext) {
+            "jpg", "jpeg", "png", "webp", "bmp", "gif", "heic", "heif", "avif" -> Kind.IMAGE
+            "mp4", "3gp", "3gpp", "webm", "mkv", "avi", "m4v", "mov", "mpeg4" -> Kind.VIDEO
+            "opus", "ogg", "oga", "m4a", "mp3", "aac", "wav", "amr", "flac" -> Kind.AUDIO
+            else -> Kind.OTHER
+        }
+    }
+
     private fun keyOf(file: MediaFile): String =
         DecisionStore.key(file.path, file.sizeBytes, file.modifiedAt)
 
@@ -353,5 +440,6 @@ class DeckActivity : Activity() {
     private companion object {
         const val EXTRA_FOLDER = "folder"
         const val SWIPE_VELOCITY = 700f
+        const val TARGET_PX = 1080
     }
 }

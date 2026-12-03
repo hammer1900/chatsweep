@@ -140,12 +140,18 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+        ) {
             Text(
                 "quarantine",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .padding(end = 16.dp)
+                    .padding(end = 20.dp)
                     .clickable {
                         context.startActivity(
                             Intent(context, QuarantineActivity::class.java)
