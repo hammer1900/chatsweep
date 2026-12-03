@@ -26,7 +26,7 @@ _Avoid_: outgoing, outgoing folder, own media
 
 **Private**:
 Received media that WhatsApp places outside the gallery index. On the reference
-device it holds roughly 40% of incoming media, in the same months as Root, so it
+device it holds roughly 60% of incoming media, in the same months as Root, so it
 is an active inbox and not a junk drawer.
 _Avoid_: hidden, locked, view-once, secret
 
