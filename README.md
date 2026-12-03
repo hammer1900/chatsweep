@@ -3,6 +3,14 @@
 A storage cleaner for WhatsApp media on Android. It shows where the space went,
 then lets you clear it one file at a time, without guessing.
 
+![ChatSweep](docs/images/hero.png)
+
+## What it looks like
+
+| X-ray | Deck | Quarantine |
+|---|---|---|
+| ![X-ray](docs/images/01-xray.png) | ![Deck](docs/images/02-deck-video.png) | ![Quarantine](docs/images/04-quarantine.png) |
+
 **Status:** 0.9.0, feature-complete and about to be released. Not yet on any
 store. The measurements that shaped it, and the build plan, live in the notes
 repository: `systemlogs/android/whatsapp-cleaner-plan-2026-12-03.md`.

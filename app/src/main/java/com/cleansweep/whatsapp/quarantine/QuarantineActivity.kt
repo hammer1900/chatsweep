@@ -166,8 +166,9 @@ class QuarantineActivity : Activity() {
         val entries = quarantine.entries()
         val bytes = entries.sumOf { it.sizeBytes }
         val orphans = quarantine.orphans().size
+        val noun = if (entries.size == 1) "file" else "files"
         summary.text = buildString {
-            append("${entries.size} files · ${mb(bytes)} reclaimable · auto-purge after 24 h")
+            append("${entries.size} $noun · ${mb(bytes)} reclaimable · auto-purge after 24 h")
             if (orphans > 0) append(" · $orphans unclaimed")
         }
     }

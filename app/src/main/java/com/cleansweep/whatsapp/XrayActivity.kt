@@ -175,7 +175,9 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .padding(end = 20.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
         ) {
             Text(
