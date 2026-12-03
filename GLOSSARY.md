@@ -69,6 +69,15 @@ _Avoid_: dashboard, overview, breakdown
 The one-file-at-a-time review screen where each file is kept or trashed.
 _Avoid_: swiper, cards, swipe screen
 
+**Decision**:
+A permanent keep-or-trash verdict on one file, identified by its path, size and
+modified time. A decided file does not appear in later decks.
+_Avoid_: swipe, vote, mark, status
+
+**Reset**:
+Clearing every Decision so the deck shows all files again.
+_Avoid_: clear cache, start over
+
 **Bulk brake**:
 The shortcuts that act on a whole day or a whole folder instead of a single
 file, because reviewing 1,500 videos one at a time is not a plan.
