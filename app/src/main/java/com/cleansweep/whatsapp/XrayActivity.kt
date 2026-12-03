@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cleansweep.whatsapp.deck.DeckActivity
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
+import com.cleansweep.whatsapp.settings.SettingsActivity
 import com.cleansweep.whatsapp.ui.ChatSweepTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -177,6 +178,16 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
             Modifier.fillMaxWidth(),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
         ) {
+            Text(
+                "settings",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(end = 20.dp)
+                    .clickable {
+                        context.startActivity(Intent(context, SettingsActivity::class.java))
+                    }
+            )
             Text(
                 "quarantine",
                 fontSize = 12.sp,

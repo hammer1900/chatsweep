@@ -62,6 +62,15 @@
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <!--
+        Settings: see how many decisions are remembered, and forget them.
+        -->
+        <activity
+            android:name="com.cleansweep.whatsapp.settings.SettingsActivity"
+            android:exported="false"
+            android:label="Settings"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!--
         Gate 4: the safety net. Lists quarantined files, restores them, and purges.
         -->
         <activity

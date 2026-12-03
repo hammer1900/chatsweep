@@ -99,6 +99,17 @@ class DecisionStoreTest {
     }
 
     @Test
+    fun `counts decisions by verdict`() {
+        val s = store()
+        s.recordKeep(DecisionStore.key("/a", 1, 1), now = 1L)
+        s.recordKeep(DecisionStore.key("/b", 2, 2), now = 1L)
+        s.recordTrash(DecisionStore.key("/c", 3, 3), now = 1L)
+
+        assertEquals(2, s.count(Verdict.KEEP))
+        assertEquals(1, s.count(Verdict.TRASH))
+    }
+
+    @Test
     fun `clear removes every decision`() {
         val s = store()
         s.recordTrash(DecisionStore.key("/a", 1, 1), now = 1L)

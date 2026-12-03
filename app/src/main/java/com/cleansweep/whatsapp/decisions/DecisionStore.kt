@@ -63,6 +63,8 @@ class DecisionStore(private val file: File) {
 
     fun size(): Int = load().size
 
+    fun count(verdict: Verdict): Int = load().values.count { it.verdict == verdict }
+
     // ------------------------------------------------------------------ internals
 
     private fun load(): MutableMap<String, Decision> {
