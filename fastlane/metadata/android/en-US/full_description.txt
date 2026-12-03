@@ -1,0 +1,25 @@
+WhatsApp keeps more of your storage than you can see. ChatSweep shows you where it went, then gets out of the way while you decide what to keep.
+
+X-RAY
+A ranked breakdown of every folder WhatsApp writes: video, images, documents, voice notes, link previews, statuses. Tap one to see how it splits into received, sent and private media. Video is usually three quarters of the total, and the biggest folder is often one that no gallery app will show you.
+
+THE DECK
+One file at a time, oldest first. Drag left to trash, drag right to keep, tap to play. The next card is ready before the current one leaves, so nothing feels like it waits on a disk read.
+
+Two piles: files you have never seen, and files whose keep has expired. A keep lasts 90 days, not forever. Old keeps come back for a second look, forty at a time, so the archive stays honest without turning into a chore.
+
+QUARANTINE
+Nothing is deleted straight away. Trashed files move to quarantine, where they can be restored for 24 hours, or purged immediately if you want the space back now. Purging is the only irreversible action in the app, and it asks first.
+
+DUPLICATE BADGE
+Files you keep are fingerprinted. If an identical copy turns up later, the card says so and offers to trash it in one tap. Only compares against files you chose to keep.
+
+HONEST LIMITS
+- No per-chat numbers. Those live in WhatsApp's message database, which Android keeps out of reach for third-party apps. Any cleaner claiming otherwise without root is guessing.
+- One package, com.whatsapp.
+- No analytics, no network access, no accounts. Your files never leave the device.
+
+PERMISSIONS
+All Files Access is required to read WhatsApp's media directory. Without it the app can show nothing, because WhatsApp writes into Android/media, which the media scanner deliberately skips.
+
+Not affiliated with WhatsApp or Meta.

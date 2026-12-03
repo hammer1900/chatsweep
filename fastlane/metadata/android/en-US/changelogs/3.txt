@@ -1,0 +1,7 @@
+First release.
+
+- X-ray: ranked sizes for every WhatsApp media folder, with a received / sent / private split.
+- Deck: drag to trash or keep, tap to play, oldest first.
+- Keeps are 90-day leases; expired keeps return in the Revisit pile, 40 per sitting.
+- Quarantine with 24-hour restore, or purge now.
+- Duplicate badge for files identical to ones you already kept.
