@@ -65,6 +65,10 @@ android {
         debug {
             isMinifyEnabled = false
             isShrinkResources = false
+            // Dev builds install alongside the signed release instead of
+            // colliding with it: different id, different signature.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
     }
 
