@@ -7,6 +7,8 @@ import android.graphics.Typeface
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -15,8 +17,13 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.VideoView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import com.cleansweep.whatsapp.MediaFile
 import com.cleansweep.whatsapp.MediaFolder
 import com.cleansweep.whatsapp.Section
@@ -83,7 +90,13 @@ class DeckActivity : Activity() {
     private lateinit var card: FrameLayout
     private lateinit var poster: ImageView
     private lateinit var placeholder: TextView
-    private lateinit var video: VideoView
+    private lateinit var playerView: PlayerView
+    private lateinit var player: ExoPlayer
+    private lateinit var playerMessage: TextView
+    private lateinit var transport: LinearLayout
+    private lateinit var seekBar: SeekBar
+    private lateinit var timeText: TextView
+    private val ticker = Handler(Looper.getMainLooper())
     private lateinit var undoButton: Button
     private lateinit var emptyButton: Button
     private lateinit var trashStamp: TextView
@@ -115,6 +128,18 @@ class DeckActivity : Activity() {
         duplicates = DuplicateIndex(File(filesDir, "kept-hashes.tsv"))
         quarantine = Quarantine(File(getExternalFilesDir(null), "quarantine")).ensure()
         velocity = VelocityTracker.obtain()
+
+        player = ExoPlayer.Builder(this).build().apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            playWhenReady = false
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    playerMessage.text = "Cannot play this file"
+                    playerMessage.visibility = View.VISIBLE
+                    poster.visibility = View.VISIBLE
+                }
+            })
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -155,6 +180,14 @@ class DeckActivity : Activity() {
             setPadding(0, 10, 0, 10)
         }
 
+        playerView = PlayerView(this).apply {
+            useController = false
+            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            setKeepContentOnPlayerReset(true)
+            player = this@DeckActivity.player
+        }
+        card.addView(playerView, matchParent())
+
         poster = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         card.addView(poster, matchParent())
 
@@ -164,13 +197,6 @@ class DeckActivity : Activity() {
             visibility = View.GONE
         }
         card.addView(placeholder, matchParent())
-
-        video = VideoView(this).apply {
-            visibility = View.GONE
-            isClickable = false
-            isFocusable = false
-        }
-        card.addView(video, matchParent())
 
         trashStamp = stamp("TRASH", Color.parseColor("#FF5252")).apply {
             rotation = -14f
@@ -199,6 +225,42 @@ class DeckActivity : Activity() {
         )
 
         root.addView(card)
+
+        playerMessage = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.WARNING))
+            setPadding(0, 6, 0, 6)
+            visibility = View.GONE
+        }
+        root.addView(playerMessage)
+
+        transport = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 4, 0, 4)
+        }
+        seekBar = SeekBar(this).apply {
+            max = 1000
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val duration = player.duration
+                    if (duration > 0) player.seekTo(duration * progress / 1000L)
+                }
+
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }
+        timeText = TextView(this).apply {
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(dp(10), 0, 0, 0)
+        }
+        transport.addView(seekBar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        transport.addView(timeText)
+        root.addView(transport)
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         buttons.addView(
@@ -381,7 +443,7 @@ class DeckActivity : Activity() {
     }
 
     private fun show() {
-        stopPlayback()
+        clearPlayer()
         resetCard()
         updateTabs()
 
@@ -420,6 +482,16 @@ class DeckActivity : Activity() {
         loadPoster(current)
         prefetchNext()
         checkDuplicate(current)
+        val kind = kindOf(current.path)
+        val playable = kind == Kind.VIDEO || kind == Kind.AUDIO
+        transport.visibility = if (playable) View.VISIBLE else View.GONE
+        if (playable) {
+            preparePlayer(current)
+            seekBar.progress = 0
+            timeText.text = "--:-- / --:--"
+        } else {
+            clearPlayer()
+        }
         updateFooter()
     }
 
@@ -581,12 +653,12 @@ class DeckActivity : Activity() {
             }
 
             Kind.AUDIO -> {
-                placeholder.text = "Audio · tap to play"
+                placeholder.text = "Audio · tap to play\n${File(file.path).name}"
                 placeholder.visibility = View.VISIBLE
             }
 
             Kind.OTHER -> {
-                placeholder.text = "No preview"
+                placeholder.text = "No preview\n${File(file.path).name}"
                 placeholder.visibility = View.VISIBLE
             }
         }
@@ -616,44 +688,87 @@ class DeckActivity : Activity() {
         val kind = kindOf(current.path)
         if (kind != Kind.VIDEO && kind != Kind.AUDIO) return
 
-        if (video.visibility == View.VISIBLE && video.isPlaying) {
-            video.pause()
+        if (player.isPlaying) {
+            player.pause()
             return
         }
-        if (video.visibility == View.VISIBLE && !video.isPlaying) {
-            video.start()
+        if (player.playbackState == Player.STATE_READY) {
+            revealPlayer()
+            player.play()
             return
         }
-
-        video.setOnErrorListener { _, _, _ ->
-            header.text = "Cannot play this file"
-            video.visibility = View.GONE
-            poster.visibility = View.VISIBLE
-            true
-        }
-        video.visibility = View.VISIBLE
-        video.setVideoPath(current.path)
-        video.setOnPreparedListener { mp ->
-            mp.isLooping = true
-            video.start()
-        }
-        video.start()
-        poster.visibility = View.INVISIBLE
+        preparePlayer(current)
+        revealPlayer()
+        player.play()
     }
 
-    private fun stopPlayback() {
-        runCatching { video.stopPlayback() }
-        video.visibility = View.GONE
+    private fun revealPlayer() {
+        poster.visibility = View.INVISIBLE
+        placeholder.visibility = View.GONE
+        playerMessage.visibility = View.GONE
+    }
+
+    /** Prepare in the background so the first tap starts instantly. */
+    private fun preparePlayer(file: MediaFile) {
+        clearMessage()
+        player.stop()
+        player.clearMediaItems()
+        player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(File(file.path))))
+        player.prepare()
+        player.playWhenReady = false
+    }
+
+    private fun clearPlayer() {
+        runCatching {
+            player.stop()
+            player.clearMediaItems()
+        }
         poster.visibility = View.VISIBLE
+    }
+
+    private fun clearMessage() {
+        playerMessage.visibility = View.GONE
+        playerMessage.text = ""
+    }
+
+    private val progressTick = object : Runnable {
+        override fun run() {
+            updateTransport()
+            ticker.postDelayed(this, 500)
+        }
+    }
+
+    private fun updateTransport() {
+        val duration = player.duration
+        if (duration <= 0) return
+        val position = player.currentPosition.coerceIn(0, duration)
+        if (!seekBar.isPressed) {
+            seekBar.progress = ((position * 1000) / duration).toInt().coerceIn(0, 1000)
+        }
+        timeText.text = "${clock(position)} / ${clock(duration)}"
+    }
+
+    private fun clock(ms: Long): String {
+        val total = ms / 1000
+        return String.format(Locale.US, "%d:%02d", total / 60, total % 60)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ticker.post(progressTick)
     }
 
     override fun onPause() {
         super.onPause()
-        stopPlayback()
+        ticker.removeCallbacks(progressTick)
+        runCatching { player.pause() }
+        poster.visibility = View.VISIBLE
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        ticker.removeCallbacksAndMessages(null)
+        runCatching { player.release() }
         velocity?.recycle()
         velocity = null
         bitmaps.clear()

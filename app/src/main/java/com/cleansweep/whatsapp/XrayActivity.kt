@@ -17,19 +17,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +48,9 @@ import com.cleansweep.whatsapp.deck.DeckActivity
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.ui.ChatSweepTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
 
 /**
@@ -83,17 +91,23 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
     var totals by remember { mutableStateOf<List<FolderTotal>?>(null) }
     var expanded by remember { mutableStateOf<MediaFolder?>(null) }
     var refresh by remember { mutableStateOf(0) }
+    var scanning by remember { mutableStateOf(false) }
+    var pendingClear by remember { mutableStateOf<FolderTotal?>(null) }
+    var clearing by remember { mutableStateOf<MediaFolder?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(granted, refresh) {
         if (!granted) {
             totals = null
             return@LaunchedEffect
         }
+        scanning = true
         totals = withContext(Dispatchers.IO) {
             WhatsAppScanner(
                 WhatsAppStorage.mediaRoot(Environment.getExternalStorageDirectory())
             ).scanAll()
         }
+        scanning = false
     }
 
     Column(
@@ -134,13 +148,29 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
         val totalFiles = list.sumOf { it.files }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${sizeText(totalBytes)} in ${"%,d".format(totalFiles)} files",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
+            if (scanning) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "scanning…",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                Text(
+                    "${sizeText(totalBytes)} in ${"%,d".format(totalFiles)} files",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
         Row(
@@ -160,18 +190,33 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
                     }
             )
             Text(
-                "rescan",
+                if (scanning) "scanning…" else "rescan",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { refresh++ }
+                color = if (scanning) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                modifier = Modifier.clickable(enabled = !scanning) { refresh++ }
             )
         }
         Spacer(Modifier.height(20.dp))
 
         list.sortedByDescending { it.bytes }.forEach { t ->
-            FolderRow(t, totalBytes, expanded == t.folder) {
-                expanded = if (expanded == t.folder) null else t.folder
-            }
+            FolderRow(
+                total = t,
+                overall = totalBytes,
+                expanded = expanded == t.folder,
+                isClearing = clearing == t.folder,
+                onToggle = { expanded = if (expanded == t.folder) null else t.folder },
+                onReview = {
+                    context.startActivity(
+                        Intent(context, DeckActivity::class.java)
+                            .putExtra("folder", t.folder.name)
+                    )
+                },
+                onClear = { pendingClear = t }
+            )
             Spacer(Modifier.height(16.dp))
         }
 
@@ -183,6 +228,42 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+
+    val target = pendingClear
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { pendingClear = null },
+            title = { Text("Clear ${target.folder.label.lowercase(Locale.US)}?") },
+            text = {
+                Text(
+                    "${sizeText(target.bytes)} across ${"%,d".format(target.files)} files. " +
+                        "WhatsApp recreates this cache when it needs it. " +
+                        "This cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingClear = null
+                    clearing = target.folder
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            CacheCleaner.clear(
+                                File(
+                                    WhatsAppStorage.mediaRoot(Environment.getExternalStorageDirectory()),
+                                    target.folder.dirName
+                                )
+                            )
+                        }
+                        clearing = null
+                        refresh++
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingClear = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -190,12 +271,15 @@ private fun FolderRow(
     total: FolderTotal,
     overall: Long,
     expanded: Boolean,
-    onClick: () -> Unit
+    isClearing: Boolean,
+    onToggle: () -> Unit,
+    onReview: () -> Unit,
+    onClear: () -> Unit
 ) {
     val context = LocalContext.current
     val share = if (overall == 0L) 0f else (total.bytes.toFloat() / overall)
 
-    Column(Modifier.fillMaxWidth().clickable { onClick() }) {
+    Column(Modifier.fillMaxWidth().clickable { onToggle() }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(total.folder.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
             Text(sizeText(total.bytes), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
@@ -239,13 +323,23 @@ private fun FolderRow(
                 SectionLine("Sent", total.bytesIn(Section.SENT))
                 SectionLine("Private", total.bytesIn(Section.PRIVATE))
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = {
-                    context.startActivity(
-                        Intent(context, DeckActivity::class.java)
-                            .putExtra("folder", total.folder.name)
+                if (total.folder.isCache) {
+                    Text(
+                        "Cache. WhatsApp recreates it on demand, so there is nothing " +
+                            "to review one by one.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }) {
-                    Text("Review ${total.folder.label}")
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onClear, enabled = !isClearing) {
+                        Text(
+                            if (isClearing) "Clearing…" else "Clear ${sizeText(total.bytes)}"
+                        )
+                    }
+                } else {
+                    Button(onClick = onReview) {
+                        Text("Review ${total.folder.label}")
+                    }
                 }
             }
         }
