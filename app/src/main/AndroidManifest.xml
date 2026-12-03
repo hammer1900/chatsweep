@@ -100,6 +100,16 @@
         </activity>
 
         <!--
+        Gate 5: the deck. Not exported: only the app itself can open it, because
+        it is the first screen that can move a real file.
+        -->
+        <activity
+            android:name="com.cleansweep.whatsapp.deck.DeckActivity"
+            android:exported="false"
+            android:label="Review"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!--
         Gate 4: the safety net. Lists quarantined files, restores them, and purges.
         -->
         <activity

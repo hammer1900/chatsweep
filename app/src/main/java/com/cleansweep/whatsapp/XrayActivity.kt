@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cleansweep.whatsapp.deck.DeckActivity
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -184,6 +185,7 @@ private fun FolderRow(
     expanded: Boolean,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val share = if (overall == 0L) 0f else (total.bytes.toFloat() / overall)
 
     Column(Modifier.fillMaxWidth().clickable { onClick() }) {
@@ -229,6 +231,15 @@ private fun FolderRow(
                 SectionLine("Received", total.bytesIn(Section.ROOT))
                 SectionLine("Sent", total.bytesIn(Section.SENT))
                 SectionLine("Private", total.bytesIn(Section.PRIVATE))
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = {
+                    context.startActivity(
+                        Intent(context, DeckActivity::class.java)
+                            .putExtra("folder", total.folder.name)
+                    )
+                }) {
+                    Text("Review ${total.folder.label}")
+                }
             }
         }
     }

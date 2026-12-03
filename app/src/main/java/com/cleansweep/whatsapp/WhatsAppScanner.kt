@@ -12,6 +12,14 @@ data class FolderTotal(
     fun bytesIn(section: Section): Long = bytesBySection[section] ?: 0L
 }
 
+/** One file in a media folder, enough to show it and to decide about it. */
+data class MediaFile(
+    val path: String,
+    val sizeBytes: Long,
+    val modifiedAt: Long,
+    val section: Section
+)
+
 /**
  * One pass over WhatsApp's media tree.
  *
@@ -50,5 +58,36 @@ class WhatsAppScanner(private val mediaRoot: File) {
         }
 
         return FolderTotal(folder, bytes, files, bySection)
+    }
+
+    /**
+     * Every file in [folder], oldest first, `.nomedia` placeholders excluded.
+     * The deck walks this list, so order is part of the contract: the oldest
+     * media is the least likely to be wanted.
+     */
+    fun files(folder: MediaFolder): List<MediaFile> {
+        val dir = File(mediaRoot, folder.dirName)
+        val result = mutableListOf<MediaFile>()
+
+        val stack = ArrayDeque<File>()
+        stack.addLast(dir)
+        while (stack.isNotEmpty()) {
+            val children = stack.removeLast().listFiles() ?: continue
+            for (child in children) {
+                if (child.isDirectory) {
+                    stack.addLast(child)
+                    continue
+                }
+                if (child.name == ".nomedia") continue
+                result += MediaFile(
+                    path = child.absolutePath,
+                    sizeBytes = child.length(),
+                    modifiedAt = child.lastModified(),
+                    section = WhatsAppStorage.sectionWithin(dir, child)
+                )
+            }
+        }
+
+        return result.sortedBy { it.modifiedAt }
     }
 }
