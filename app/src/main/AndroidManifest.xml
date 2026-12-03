@@ -27,38 +27,15 @@
         tools:ignore="ScopedStorage" />
 
     <!--
-    [LEGACY SUPPORT] External Storage Access for Android 10 (API 29) and below.
-    These permissions, along with `requestLegacyExternalStorage` in the <application> tag,
-    are required for older Android versions. They also support our hybrid file access strategy
-    on newer versions, allowing direct file I/O as a fallback when the MediaStore index
-    is incomplete or stale, guaranteeing comprehensive file discovery.
-    -->
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29"
-        tools:ignore="ScopedStorage" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
-
-
-    <!--
     BACKGROUND OPERATION PERMISSIONS
     Required for running tasks like the duplicate scanner as a foreground service.
     -->
 
     <!-- Allows the app to create foreground services to perform long-running tasks (e.g., duplicate scan) with a persistent notification. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Required for API 34+ when using the "dataSync" foregroundServiceType, which is appropriate for file processing. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Allows the service to continue running even if the device's screen is turned off. Essential for completing long scans. -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-
 
     <!-- NOTIFICATION PERMISSION -->
-    <!-- Required for Android 13 (API 33) and above to post notifications, primarily for the foreground service progress. -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
 
     <!-- ===================================================================================== -->
     <!-- APPLICATION DEFINITION                                                              -->
@@ -73,7 +50,6 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         tools:targetApi="36"
         android:allowBackup="false">
-
 
         <!--
         Gate 5: the deck. Not exported: only the app itself can open it, because
@@ -107,8 +83,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-
 
         <!--
         Provides a secure way to share file content URIs with other applications.
