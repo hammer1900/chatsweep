@@ -17,61 +17,95 @@ class DecisionStoreTest {
     private fun store(): DecisionStore = DecisionStore(File(tmp.root, "decisions.tsv"))
 
     @Test
-    fun `records and reads back a verdict`() {
-        val s = store()
-        val key = DecisionStore.key("/media/a.mp4", 100, 1_000)
-
-        assertFalse(s.isDecided(key))
-        s.record(key, Verdict.TRASH, now = 5L)
-
-        assertTrue(s.isDecided(key))
-        assertEquals(Verdict.TRASH, s.verdict(key))
+    fun `a fresh file is pending`() {
+        assertTrue(store().isPending(DecisionStore.key("/a.mp4", 1, 1), now = 100L))
     }
 
     @Test
-    fun `forgetting a decision makes the file eligible again`() {
+    fun `a keep hides the file until it expires, then brings it back`() {
         val s = store()
-        val key = DecisionStore.key("/media/a.mp4", 100, 1_000)
-        s.record(key, Verdict.KEEP, now = 1L)
+        val key = DecisionStore.key("/a.mp4", 100, 1_000)
+
+        s.recordKeep(key, now = 1_000L, snoozeMillis = 500L)
+
+        assertFalse(s.isPending(key, now = 1_200L))
+        assertTrue(s.isPending(key, now = 1_500L))
+        assertTrue(s.isPending(key, now = 9_999L))
+    }
+
+    @Test
+    fun `a trash is final`() {
+        val s = store()
+        val key = DecisionStore.key("/b.mp4", 100, 1_000)
+
+        s.recordTrash(key, now = 1L)
+
+        assertFalse(s.isPending(key, now = 1L))
+        assertFalse(s.isPending(key, now = Long.MAX_VALUE / 2))
+    }
+
+    @Test
+    fun `forgetting a decision makes the file pending again`() {
+        val s = store()
+        val key = DecisionStore.key("/c.mp4", 100, 1_000)
+        s.recordTrash(key, now = 1L)
 
         s.forget(key)
 
-        assertNull(s.verdict(key))
-        assertFalse(s.isDecided(key))
+        assertNull(s.get(key))
+        assertTrue(s.isPending(key, now = 2L))
     }
 
     @Test
-    fun `decisions survive a new instance`() {
-        val key = DecisionStore.key("/media/b.mp4", 200, 2_000)
-        store().record(key, Verdict.KEEP, now = 1L)
+    fun `decisions and their expiry survive a new instance`() {
+        val key = DecisionStore.key("/d.mp4", 200, 2_000)
+        store().recordKeep(key, now = 1_000L, snoozeMillis = 5_000L)
 
         val reloaded = store()
+        val decision = reloaded.get(key)!!
 
-        assertEquals(Verdict.KEEP, reloaded.verdict(key))
-        assertEquals(1, reloaded.size())
+        assertEquals(Verdict.KEEP, decision.verdict)
+        assertEquals(1_000L, decision.decidedAt)
+        assertEquals(6_000L, decision.revisitAfter)
+        assertFalse(reloaded.isPending(key, now = 5_000L))
+        assertTrue(reloaded.isPending(key, now = 6_000L))
     }
 
     @Test
     fun `a redownloaded file is a different decision`() {
-        val original = DecisionStore.key("/media/c.mp4", 300, 1_000)
-        val redownloaded = DecisionStore.key("/media/c.mp4", 300, 9_000)
+        val original = DecisionStore.key("/e.mp4", 300, 1_000)
+        val redownloaded = DecisionStore.key("/e.mp4", 300, 9_000)
 
         val s = store()
-        s.record(original, Verdict.TRASH, now = 1L)
+        s.recordTrash(original, now = 1L)
 
-        assertTrue(s.isDecided(original))
-        assertFalse(s.isDecided(redownloaded))
+        assertFalse(s.isPending(original, now = 2L))
+        assertTrue(s.isPending(redownloaded, now = 2L))
+    }
+
+    @Test
+    fun `old three-column keeps get a lease instead of flooding revisit`() {
+        val file = File(tmp.root, "decisions.tsv")
+        val key = DecisionStore.key("/old.mp4", 10, 20)
+        file.writeText("$key\tKEEP\t1000\n")
+
+        val s = DecisionStore(file)
+
+        assertEquals(
+            1_000L + DecisionStore.DEFAULT_SNOOZE_MS,
+            s.get(key)!!.revisitAfter
+        )
+        assertFalse(s.isPending(key, now = 50_000L))
     }
 
     @Test
     fun `clear removes every decision`() {
         val s = store()
-        s.record(DecisionStore.key("/a", 1, 1), Verdict.KEEP, now = 1L)
-        s.record(DecisionStore.key("/b", 2, 2), Verdict.TRASH, now = 1L)
+        s.recordTrash(DecisionStore.key("/a", 1, 1), now = 1L)
+        s.recordKeep(DecisionStore.key("/b", 2, 2), now = 1L)
 
         s.clear()
 
         assertEquals(0, s.size())
-        assertFalse(s.isDecided(DecisionStore.key("/a", 1, 1)))
     }
 }

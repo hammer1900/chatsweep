@@ -23,26 +23,25 @@ import com.cleansweep.whatsapp.Section
 import com.cleansweep.whatsapp.WhatsAppScanner
 import com.cleansweep.whatsapp.WhatsAppStorage
 import com.cleansweep.whatsapp.decisions.DecisionStore
+import com.cleansweep.whatsapp.decisions.DuplicateIndex
+import com.cleansweep.whatsapp.decisions.FileHash
 import com.cleansweep.whatsapp.decisions.Verdict
 import com.cleansweep.whatsapp.quarantine.Quarantine
 import com.cleansweep.whatsapp.quarantine.QuarantinedFile
 import java.io.File
 import java.text.SimpleDateFormat
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /**
- * Gate 5: the deck. One file at a time, oldest first. Drag left to trash, right
- * to keep, tap to play. Trash moves the file into quarantine, never deletes it,
- * and Undo puts it back.
+ * The deck. Two piles, both oldest first:
+ *  - NEW: files that were never decided.
+ *  - REVISIT: files whose keep lease expired.
  *
- * The card follows the finger, tilts, stamps TRASH/KEEP as you pull, then flies
- * off. The next card's image is prefetched so the swap is not a blank flash.
+ * Drag left to trash, right to keep, tap to play. Trash moves the file into
+ * quarantine; undo puts it back. A keep is a 90-day lease, not a promise.
  *
  * Safety rules enforced here, not just documented:
  *  - only files under WhatsAppStorage.mediaRoot can be moved;
@@ -54,14 +53,31 @@ class DeckActivity : Activity() {
 
     private lateinit var mediaRoot: File
     private lateinit var decisions: DecisionStore
+    private lateinit var duplicates: DuplicateIndex
     private lateinit var quarantine: Quarantine
     private lateinit var folder: MediaFolder
 
-    private var queue: List<MediaFile> = emptyList()
-    private var index = 0
-    private val history = ArrayDeque<List<Pair<QuarantinedFile, MediaFile>>>()
+    private enum class Pile { NEW, REVISIT }
+
+    private var newFiles: List<MediaFile> = emptyList()
+    private var revisitFiles: List<MediaFile> = emptyList()
+    private var pile = Pile.NEW
+    private var newIndex = 0
+    private var revisitIndex = 0
+
+    private data class UndoEntry(
+        val pile: Pile,
+        val index: Int,
+        val quarantined: QuarantinedFile,
+        val file: MediaFile
+    )
+
+    private val history = ArrayDeque<UndoEntry>()
 
     private lateinit var header: TextView
+    private lateinit var newTab: TextView
+    private lateinit var revisitTab: TextView
+    private lateinit var duplicateHint: TextView
     private lateinit var footer: TextView
     private lateinit var card: FrameLayout
     private lateinit var poster: ImageView
@@ -70,10 +86,7 @@ class DeckActivity : Activity() {
     private lateinit var undoButton: Button
     private lateinit var trashStamp: TextView
     private lateinit var keepStamp: TextView
-    private lateinit var dayLine: TextView
-    private lateinit var folderLine: TextView
 
-    // Drag state
     private var tracking = false
     private var downX = 0f
     private var downY = 0f
@@ -81,7 +94,9 @@ class DeckActivity : Activity() {
     private var velocity: VelocityTracker? = null
     private var animating = false
 
-    /** Tiny cache so the next card is already decoded when the current one leaves. */
+    @Volatile
+    private var currentHash: String? = null
+
     private val bitmaps = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean =
             size > 3
@@ -95,12 +110,13 @@ class DeckActivity : Activity() {
             MediaFolder.valueOf(intent?.getStringExtra(EXTRA_FOLDER) ?: MediaFolder.VIDEO.name)
         }.getOrDefault(MediaFolder.VIDEO)
         decisions = DecisionStore(File(filesDir, "decisions.tsv"))
+        duplicates = DuplicateIndex(File(filesDir, "kept-hashes.tsv"))
         quarantine = Quarantine(File(getExternalFilesDir(null), "quarantine")).ensure()
         velocity = VelocityTracker.obtain()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 56, 28, 32)
+            setPadding(28, 48, 28, 28)
         }
 
         header = TextView(this).apply {
@@ -109,32 +125,33 @@ class DeckActivity : Activity() {
         }
         root.addView(header)
 
-        dayLine = TextView(this).apply {
-            textSize = 12f
-            setPadding(0, 8, 0, 0)
-            setTextColor(Color.parseColor("#FFB74D"))
-            setOnClickListener { confirmBulk(sameDayRun(), "this day") }
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 10, 0, 0)
         }
-        root.addView(dayLine)
+        newTab = tabView().apply { setOnClickListener { switchTo(Pile.NEW) } }
+        tabs.addView(newTab)
+        revisitTab = tabView().apply { setOnClickListener { switchTo(Pile.REVISIT) } }
+        tabs.addView(revisitTab)
+        root.addView(tabs)
 
-        folderLine = TextView(this).apply {
+        duplicateHint = TextView(this).apply {
             textSize = 12f
-            setPadding(0, 4, 0, 0)
-            setTextColor(Color.parseColor("#EF9A9A"))
-            setOnClickListener { confirmBulk(queue.drop(index), "this folder") }
+            setTextColor(Color.parseColor("#FFD54F"))
+            setPadding(0, 8, 0, 0)
+            visibility = View.GONE
+            setOnClickListener { animateOut(-1) }
         }
-        root.addView(folderLine)
+        root.addView(duplicateHint)
 
         card = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             )
-            setPadding(0, 12, 0, 12)
+            setPadding(0, 10, 0, 10)
         }
 
-        poster = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
+        poster = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         card.addView(poster, matchParent())
 
         placeholder = TextView(this).apply {
@@ -198,20 +215,18 @@ class DeckActivity : Activity() {
 
         footer = TextView(this).apply {
             textSize = 12f
-            setPadding(0, 12, 0, 0)
+            setPadding(0, 10, 0, 0)
         }
         root.addView(footer)
 
         root.addView(TextView(this).apply {
             text = "drag: left trash · right keep · tap: play/pause"
             textSize = 11f
-            setPadding(0, 8, 0, 0)
+            setPadding(0, 6, 0, 0)
         })
 
         setContentView(root)
-        updateFooter()
-
-        thread { loadQueue() }
+        thread { loadQueues() }
     }
 
     // ------------------------------------------------------------------ input
@@ -220,7 +235,7 @@ class DeckActivity : Activity() {
         val onCard = ev.y >= card.top && ev.y <= card.bottom
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                tracking = onCard && !animating && index < queue.size
+                tracking = onCard && !animating && currentIndex() < currentList().size
                 if (tracking) {
                     downX = ev.x
                     downY = ev.y
@@ -265,7 +280,7 @@ class DeckActivity : Activity() {
     }
 
     private fun animateOut(direction: Int) {
-        if (animating || index >= queue.size) return
+        if (animating || currentIndex() >= currentList().size) return
         animating = true
         val width = card.width.coerceAtLeast(1)
 
@@ -282,11 +297,7 @@ class DeckActivity : Activity() {
     }
 
     private fun springBack() {
-        card.animate()
-            .translationX(0f)
-            .rotation(0f)
-            .setDuration(SPRING_MS)
-            .start()
+        card.animate().translationX(0f).rotation(0f).setDuration(SPRING_MS).start()
         trashStamp.animate().alpha(0f).setDuration(SPRING_MS).start()
         keepStamp.animate().alpha(0f).setDuration(SPRING_MS).start()
     }
@@ -310,16 +321,50 @@ class DeckActivity : Activity() {
         }
     }
 
-    // ------------------------------------------------------------------ loading
+    // ------------------------------------------------------------------ queues
 
-    private fun loadQueue() {
-        val scanner = WhatsAppScanner(mediaRoot)
-        val pending = scanner.files(folder).filterNot {
-            decisions.isDecided(DecisionStore.key(it.path, it.sizeBytes, it.modifiedAt))
+    private fun currentList(): List<MediaFile> =
+        if (pile == Pile.NEW) newFiles else revisitFiles
+
+    private fun currentIndex(): Int = if (pile == Pile.NEW) newIndex else revisitIndex
+
+    private fun setIndex(value: Int) {
+        if (pile == Pile.NEW) newIndex = value else revisitIndex = value
+    }
+
+    private fun remaining(p: Pile): Int {
+        val list = if (p == Pile.NEW) newFiles else revisitFiles
+        val index = if (p == Pile.NEW) newIndex else revisitIndex
+        return (list.size - index).coerceAtLeast(0)
+    }
+
+    private fun switchTo(target: Pile) {
+        if (target == pile) return
+        pile = target
+        show()
+    }
+
+    private fun loadQueues() {
+        val all = WhatsAppScanner(mediaRoot).files(folder)
+        val now = System.currentTimeMillis()
+        val fresh = ArrayList<MediaFile>()
+        val older = ArrayList<MediaFile>()
+
+        for (file in all) {
+            val decision = decisions.get(keyOf(file))
+            when {
+                decision == null -> fresh += file
+                decision.verdict == Verdict.KEEP && decision.revisitAfter <= now -> older += file
+                else -> Unit
+            }
         }
+
         runOnUiThread {
-            queue = pending
-            index = 0
+            newFiles = fresh
+            revisitFiles = older
+            newIndex = 0
+            revisitIndex = 0
+            pile = if (fresh.isNotEmpty()) Pile.NEW else Pile.REVISIT
             show()
         }
     }
@@ -327,21 +372,22 @@ class DeckActivity : Activity() {
     private fun show() {
         stopPlayback()
         resetCard()
+        updateTabs()
 
-        if (index >= queue.size) {
-            header.text = "Nothing left in ${folder.label}"
-            dayLine.text = ""
-            folderLine.text = ""
-            poster.setImageDrawable(null)
-            placeholder.text = ""
-            placeholder.visibility = View.GONE
-            updateFooter()
+        if (currentIndex() >= currentList().size) {
+            val other = if (pile == Pile.NEW) Pile.REVISIT else Pile.NEW
+            if (remaining(other) > 0) {
+                pile = other
+                show()
+                return
+            }
+            showEmpty()
             return
         }
 
-        val current = queue[index]
+        val current = currentList()[currentIndex()]
         if (!File(current.path).isFile) {
-            index++
+            setIndex(currentIndex() + 1)
             show()
             return
         }
@@ -355,18 +401,139 @@ class DeckActivity : Activity() {
             append(" · ")
             append(sectionLabel(current.section))
             append("\n")
-            append("${index + 1} / ${queue.size}")
+            append("${currentIndex() + 1} / ${currentList().size}")
         }
 
+        duplicateHint.visibility = View.GONE
         loadPoster(current)
         prefetchNext()
-        updateBulkLines()
+        checkDuplicate(current)
         updateFooter()
     }
+
+    private fun showEmpty() {
+        header.text = if (folder.label.isEmpty()) "Done" else "Nothing left in ${folder.label}"
+        duplicateHint.visibility = View.GONE
+        poster.setImageDrawable(null)
+        poster.visibility = View.VISIBLE
+        placeholder.text = "You are caught up.\nNew files will appear here as they arrive."
+        placeholder.visibility = View.VISIBLE
+        updateTabs()
+        updateFooter()
+    }
+
+    private fun updateTabs() {
+        newTab.text = "New ${remaining(Pile.NEW)}"
+        revisitTab.text = "Revisit ${remaining(Pile.REVISIT)}"
+        styleTab(newTab, pile == Pile.NEW)
+        styleTab(revisitTab, pile == Pile.REVISIT)
+    }
+
+    private fun styleTab(view: TextView, active: Boolean) {
+        view.setTextColor(if (active) Color.parseColor("#D0BCFF") else Color.parseColor("#8A8A8A"))
+        view.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+
+    // ------------------------------------------------------------------ duplicates
+
+    private fun checkDuplicate(file: MediaFile) {
+        currentHash = null
+        if (duplicates.isEmpty()) return
+
+        thread {
+            val hash = FileHash.sha256(File(file.path)) ?: return@thread
+            currentHash = hash
+            val existing = duplicates.pathFor(hash) ?: return@thread
+            if (existing == file.path) return@thread
+
+            runOnUiThread {
+                if (isCurrent(file.path)) {
+                    duplicateHint.text =
+                        "identical to ${File(existing).name} — tap here to trash this copy"
+                    duplicateHint.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    private fun isCurrent(path: String): Boolean {
+        val list = currentList()
+        return currentIndex() < list.size && list[currentIndex()].path == path
+    }
+
+    // ------------------------------------------------------------------ decisions
+
+    private fun keepCurrent() {
+        if (currentIndex() >= currentList().size) return
+        val current = currentList()[currentIndex()]
+        val now = System.currentTimeMillis()
+
+        decisions.recordKeep(keyOf(current), now)
+
+        val known = currentHash
+        thread {
+            val hash = known ?: FileHash.sha256(File(current.path))
+            if (hash != null) duplicates.add(hash, current.path)
+        }
+
+        advance()
+    }
+
+    private fun trashCurrent() {
+        if (currentIndex() >= currentList().size) return
+        val current = currentList()[currentIndex()]
+
+        if (!isInsideMediaRoot(current.path)) {
+            header.text = "Refusing: ${current.path} is outside WhatsApp"
+            return
+        }
+
+        val entry = quarantine.moveIn(File(current.path), System.currentTimeMillis())
+        if (entry == null) {
+            setIndex(currentIndex() + 1)
+            show()
+            return
+        }
+
+        decisions.recordTrash(keyOf(current), System.currentTimeMillis())
+        history.addLast(UndoEntry(pile, currentIndex(), entry, current))
+        bitmaps.remove(current.path)
+        advance()
+    }
+
+    private fun undo() {
+        val last = history.removeLastOrNull() ?: return
+        header.text = "Restoring…"
+        thread {
+            val restored = quarantine.restore(last.quarantined)
+            runOnUiThread {
+                if (restored) {
+                    decisions.forget(keyOf(last.file))
+                    pile = last.pile
+                    setIndex(last.index)
+                } else {
+                    header.text = "Could not restore ${File(last.file.path).name}"
+                }
+                show()
+            }
+        }
+    }
+
+    private fun advance() {
+        setIndex(currentIndex() + 1)
+        if (currentIndex() >= currentList().size) {
+            val other = if (pile == Pile.NEW) Pile.REVISIT else Pile.NEW
+            if (remaining(other) > 0) pile = other
+        }
+        show()
+    }
+
+    // ------------------------------------------------------------------ media
 
     private fun loadPoster(file: MediaFile) {
         val kind = kindOf(file.path)
         poster.setImageDrawable(null)
+        poster.visibility = View.VISIBLE
         placeholder.visibility = View.GONE
 
         when (kind) {
@@ -412,10 +579,9 @@ class DeckActivity : Activity() {
         }
     }
 
-    /** Decode the next couple of cards while the user is looking at this one. */
     private fun prefetchNext() {
         for (offset in 1..2) {
-            val upcoming = queue.getOrNull(index + offset) ?: continue
+            val upcoming = currentList().getOrNull(currentIndex() + offset) ?: continue
             if (bitmaps.containsKey(upcoming.path)) continue
             val kind = kindOf(upcoming.path)
             if (kind != Kind.IMAGE && kind != Kind.VIDEO) continue
@@ -431,135 +597,9 @@ class DeckActivity : Activity() {
         bitmaps[path] = bitmap
     }
 
-    private fun isCurrent(path: String): Boolean =
-        index < queue.size && queue[index].path == path
-
-    // ------------------------------------------------------------------ actions
-
-    private fun keepCurrent() {
-        if (index >= queue.size) return
-        val current = queue[index]
-        decisions.record(keyOf(current), Verdict.KEEP, System.currentTimeMillis())
-        index++
-        show()
-    }
-
-    private fun trashCurrent() {
-        if (index >= queue.size) return
-        val current = queue[index]
-
-        if (!isInsideMediaRoot(current.path)) {
-            header.text = "Refusing: ${current.path} is outside WhatsApp"
-            return
-        }
-
-        val entry = quarantine.moveIn(File(current.path), System.currentTimeMillis())
-        if (entry == null) {
-            index++
-            show()
-            return
-        }
-
-        decisions.record(keyOf(current), Verdict.TRASH, System.currentTimeMillis())
-        history.addLast(listOf(entry to current))
-        bitmaps.remove(current.path)
-        index++
-        show()
-    }
-
-    // ------------------------------------------------------------------ bulk
-
-    private fun sameDayRun(): List<MediaFile> {
-        if (index >= queue.size) return emptyList()
-        val day = dayKey(queue[index])
-        return queue.drop(index).takeWhile { dayKey(it) == day }
-    }
-
-    private fun updateBulkLines() {
-        if (index >= queue.size) {
-            dayLine.text = ""
-            folderLine.text = ""
-            return
-        }
-
-        val run = sameDayRun()
-        dayLine.text = "skip all ${run.size} from ${stamp(queue[index].modifiedAt)} · " +
-            size(run.sumOf { it.sizeBytes })
-
-        val remaining = queue.drop(index)
-        folderLine.text = "skip the remaining ${remaining.size} in ${folder.label} · " +
-            size(remaining.sumOf { it.sizeBytes })
-    }
-
-    private fun confirmBulk(files: List<MediaFile>, what: String) {
-        if (files.isEmpty()) return
-        val bytes = files.sumOf { it.sizeBytes }
-        val noun = if (files.size == 1) "file" else "files"
-
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Move ${files.size} $noun?")
-            .setMessage(
-                "${size(bytes)} will move out of $what into quarantine.\n\n" +
-                    "Nothing is deleted. Undo restores the whole batch, and the " +
-                    "files stay on the phone until you purge."
-            )
-            .setPositiveButton("Move ${files.size}") { _, _ -> bulkMove(files) }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun bulkMove(files: List<MediaFile>) {
-        header.text = "Moving ${files.size} files…"
-        dayLine.text = ""
-        folderLine.text = ""
-
-        thread {
-            val batch = mutableListOf<Pair<QuarantinedFile, MediaFile>>()
-            for (file in files) {
-                if (!isInsideMediaRoot(file.path)) continue
-                val now = System.currentTimeMillis()
-                val entry = quarantine.moveIn(File(file.path), now)
-                decisions.record(keyOf(file), Verdict.TRASH, now)
-                bitmaps.remove(file.path)
-                if (entry != null) batch += entry to file
-            }
-
-            runOnUiThread {
-                if (batch.isNotEmpty()) history.addLast(batch)
-                index = (index + files.size).coerceAtMost(queue.size)
-                show()
-            }
-        }
-    }
-
-    private fun undo() {
-        val batch = history.removeLastOrNull() ?: return
-        undoButton.isEnabled = false
-        header.text = "Restoring ${batch.size}…"
-        thread {
-            var restored = 0
-            for ((entry, file) in batch) {
-                if (quarantine.restore(entry)) {
-                    decisions.forget(keyOf(file))
-                    restored++
-                }
-            }
-            runOnUiThread {
-                if (restored > 0) {
-                    index = (index - batch.size).coerceAtLeast(0)
-                } else {
-                    header.text = "Could not restore that batch"
-                }
-                show()
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ playback
-
     private fun togglePlayback() {
-        if (index >= queue.size) return
-        val current = queue[index]
+        if (currentIndex() >= currentList().size) return
+        val current = currentList()[currentIndex()]
         val kind = kindOf(current.path)
         if (kind != Kind.VIDEO && kind != Kind.AUDIO) return
 
@@ -610,8 +650,8 @@ class DeckActivity : Activity() {
 
     private fun updateFooter() {
         val reclaimable = quarantine.entries().sumOf { it.sizeBytes }
-        val remaining = (queue.size - index).coerceAtLeast(0)
-        footer.text = "${size(reclaimable)} reclaimable · $remaining left in this folder"
+        footer.text = "${size(reclaimable)} reclaimable · ${remaining(Pile.NEW)} new · " +
+            "${remaining(Pile.REVISIT)} to revisit"
         undoButton.isEnabled = history.isNotEmpty()
     }
 
@@ -657,6 +697,11 @@ class DeckActivity : Activity() {
         return runCatching { android.graphics.BitmapFactory.decodeFile(path, options) }.getOrNull()
     }
 
+    private fun tabView(): TextView = TextView(this).apply {
+        textSize = 15f
+        setPadding(0, 8, 40, 8)
+    }
+
     private fun stamp(text: String, color: Int): TextView = TextView(this).apply {
         this.text = text
         setTextColor(color)
@@ -694,9 +739,6 @@ class DeckActivity : Activity() {
 
     private fun stamp(epochMs: Long): String =
         SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(epochMs))
-
-    private fun dayKey(file: MediaFile): LocalDate =
-        Instant.ofEpochMilli(file.modifiedAt).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private companion object {
         const val EXTRA_FOLDER = "folder"
