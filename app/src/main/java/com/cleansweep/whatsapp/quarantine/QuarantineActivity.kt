@@ -61,12 +61,9 @@ class QuarantineActivity : Activity() {
 
         root.addView(Button(this).apply {
             text = "Free space now (purge everything)"
-            setOnClickListener {
-                val n = quarantine.purgeAll()
-                render()
-                summary.text = "$n files purged"
-                renderSummary()
-            }
+            setBackgroundColor(android.graphics.Color.parseColor("#B3261E"))
+            setTextColor(android.graphics.Color.WHITE)
+            setOnClickListener { confirmPurge() }
         })
 
         root.addView(Button(this).apply {
@@ -146,8 +143,31 @@ class QuarantineActivity : Activity() {
         }
     }
 
-    private fun renderSummary() {
-        val entries = quarantine.entries()
+    private fun confirmPurge() {
+        val count = quarantine.entries().size + quarantine.orphans().size
+        if (count == 0) {
+            summary.text = "Nothing to purge"
+            return
+        }
+        val bytes = quarantine.entries().sumOf { it.sizeBytes }
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Delete $count files for good?")
+            .setMessage(
+                "${mb(bytes)} leaves the phone. This is the only irreversible " +
+                    "button in the app."
+            )
+            .setPositiveButton("Delete") { _, _ ->
+                val purged = quarantine.purgeAll()
+                render()
+                summary.text = "$purged files purged"
+                renderSummary()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun renderSummary() {        val entries = quarantine.entries()
         val bytes = entries.sumOf { it.sizeBytes }
         val orphans = quarantine.orphans().size
         summary.text = buildString {
