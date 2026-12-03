@@ -1,27 +1,32 @@
 # ChatSweep
 
 A storage cleaner for WhatsApp media on Android. It shows where the space went,
-then lets you clear it one file, one day, or one folder at a time, without
-guessing.
+then lets you clear it one file at a time, without guessing.
 
-**Status:** Gate 3 of a gated build. The X-ray screen ranks WhatsApp's folders by
-size and shows the Root / Sent / Private split. Upstream CleanSweep's media
-sweep and duplicate engine are still present but not reachable.
+**Status:** 0.9.0, feature-complete and about to be released. Not yet on any
+store. The measurements that shaped it, and the build plan, live in the notes
+repository: `systemlogs/android/whatsapp-cleaner-plan-2026-12-03.md`.
 
-Repo: <https://github.com/hammer1900/chatsweep>. The measurements that shaped
-this, and the build plan, live in the notes repository:
-`systemlogs/android/whatsapp-cleaner-plan-2026-12-03.md`.
+## What it does
 
-Scope is deliberately narrow: WhatsApp media only, one package, no per-chat
-numbers, no Play Store. See `docs/adr/` for the decisions a future reader would
-otherwise question.
+- **X-ray** — ranks WhatsApp's media folders by size, and shows how each splits
+  into received / sent / private. Read-only.
+- **Deck** — one file at a time, oldest first. Drag left to trash, right to keep,
+  tap to play. Two piles: files you have not seen, and files whose keep has
+  expired.
+- **Quarantine** — trashed files are moved here, not deleted. Undo puts them
+  back; anything left for 24 hours is purged, or you can purge immediately.
 
-## Why this exists
+A keep is a 90-day lease, not a promise. Old keeps come back for re-approval in
+the Revisit pile, 40 at a time, so the archive stays honest without nagging you.
 
-WhatsApp is 13 GB on the reference device, and 6.4 GB of it sits in
-`Media/WhatsApp Video/Private`, which no gallery app shows. Existing cleaners
-either know the folders and offer a grid with "select all", or they review media
-one file at a time and skip every dot-directory. None of them do both.
+## What it will never do
+
+- Show per-chat numbers. They live in WhatsApp's message database, which is
+  behind scoped storage. No root, no lie.
+- Delete anything without a confirmation. The purge button is the only
+  irreversible action in the app, and it is red.
+- Touch `Android/data`.
 
 ## Building
 
@@ -29,11 +34,20 @@ Needs JDK 17+ and an Android SDK with platform 36.
 
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew assembleDebug
+./gradlew assembleDebug      # chatsweep-v0.9.0-debug.apk
+./gradlew testDebugUnitTest  # 23 unit tests
 ```
 
-The upstream project reads two release-signing properties unconditionally; this
-fork does not need them for debug builds.
+A release build also needs signing material, which is deliberately not in this
+repository:
+
+```
+~/.android/chatsweep.jks
+~/.android/chatsweep-signing.properties   # storeFile, storePassword, keyAlias, keyPassword
+```
+
+Without that file the release variant has no signing config, so anyone can build
+an unsigned or self-signed copy — which is what F-Droid wants.
 
 ## Credits
 
