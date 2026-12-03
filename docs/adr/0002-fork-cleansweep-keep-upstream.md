@@ -11,4 +11,6 @@ cheap, and removed outright where it is not.
 **Consequences:** rebranding touches their namespace and app id; GPL-3.0 is
 inherited and cannot be relicensed; a diverged fork will not take clean merges
 forever, so the WhatsApp-specific code stays in its own package to keep conflicts
-local.
+local. Their release `signingConfigs` block dereferences two `gradle.properties`
+keys unconditionally and crashes the whole build when they are missing, so the
+fork has to guard it before it can be built by anyone else.
