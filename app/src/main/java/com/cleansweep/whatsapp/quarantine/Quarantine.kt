@@ -118,6 +118,15 @@ class Quarantine(private val root: File) {
         }
     }
 
+    /** Put every quarantined file back. Returns how many made it. */
+    fun restoreAll(): Int {
+        var restored = 0
+        for (entry in entries()) {
+            if (restore(entry)) restored++
+        }
+        return restored
+    }
+
     /** Delete quarantined files moved at or before [cutoff]. Returns how many went. */
     fun purgeOlderThan(cutoff: Long): Int {
         var purged = 0

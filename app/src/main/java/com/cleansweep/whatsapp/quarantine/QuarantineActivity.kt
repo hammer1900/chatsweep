@@ -69,6 +69,16 @@ class QuarantineActivity : Activity() {
             }
         })
 
+        root.addView(Button(this).apply {
+            text = "Restore everything"
+            setOnClickListener {
+                val n = quarantine.restoreAll()
+                render()
+                summary.text = "$n files restored"
+                renderSummary()
+            }
+        })
+
         selfTestResult = TextView(this).apply {
             textSize = 11f
             setPadding(0, 16, 0, 0)

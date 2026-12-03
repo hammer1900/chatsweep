@@ -28,6 +28,9 @@ import com.cleansweep.whatsapp.quarantine.Quarantine
 import com.cleansweep.whatsapp.quarantine.QuarantinedFile
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -56,7 +59,7 @@ class DeckActivity : Activity() {
 
     private var queue: List<MediaFile> = emptyList()
     private var index = 0
-    private val history = ArrayDeque<Pair<QuarantinedFile, MediaFile>>()
+    private val history = ArrayDeque<List<Pair<QuarantinedFile, MediaFile>>>()
 
     private lateinit var header: TextView
     private lateinit var footer: TextView
@@ -67,6 +70,8 @@ class DeckActivity : Activity() {
     private lateinit var undoButton: Button
     private lateinit var trashStamp: TextView
     private lateinit var keepStamp: TextView
+    private lateinit var dayLine: TextView
+    private lateinit var folderLine: TextView
 
     // Drag state
     private var tracking = false
@@ -103,6 +108,22 @@ class DeckActivity : Activity() {
             typeface = Typeface.MONOSPACE
         }
         root.addView(header)
+
+        dayLine = TextView(this).apply {
+            textSize = 12f
+            setPadding(0, 8, 0, 0)
+            setTextColor(Color.parseColor("#FFB74D"))
+            setOnClickListener { confirmBulk(sameDayRun(), "this day") }
+        }
+        root.addView(dayLine)
+
+        folderLine = TextView(this).apply {
+            textSize = 12f
+            setPadding(0, 4, 0, 0)
+            setTextColor(Color.parseColor("#EF9A9A"))
+            setOnClickListener { confirmBulk(queue.drop(index), "this folder") }
+        }
+        root.addView(folderLine)
 
         card = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -309,6 +330,8 @@ class DeckActivity : Activity() {
 
         if (index >= queue.size) {
             header.text = "Nothing left in ${folder.label}"
+            dayLine.text = ""
+            folderLine.text = ""
             poster.setImageDrawable(null)
             placeholder.text = ""
             placeholder.visibility = View.GONE
@@ -337,6 +360,7 @@ class DeckActivity : Activity() {
 
         loadPoster(current)
         prefetchNext()
+        updateBulkLines()
         updateFooter()
     }
 
@@ -437,21 +461,97 @@ class DeckActivity : Activity() {
         }
 
         decisions.record(keyOf(current), Verdict.TRASH, System.currentTimeMillis())
-        history.addLast(entry to current)
+        history.addLast(listOf(entry to current))
         bitmaps.remove(current.path)
         index++
         show()
     }
 
+    // ------------------------------------------------------------------ bulk
+
+    private fun sameDayRun(): List<MediaFile> {
+        if (index >= queue.size) return emptyList()
+        val day = dayKey(queue[index])
+        return queue.drop(index).takeWhile { dayKey(it) == day }
+    }
+
+    private fun updateBulkLines() {
+        if (index >= queue.size) {
+            dayLine.text = ""
+            folderLine.text = ""
+            return
+        }
+
+        val run = sameDayRun()
+        dayLine.text = "skip all ${run.size} from ${stamp(queue[index].modifiedAt)} · " +
+            size(run.sumOf { it.sizeBytes })
+
+        val remaining = queue.drop(index)
+        folderLine.text = "skip the remaining ${remaining.size} in ${folder.label} · " +
+            size(remaining.sumOf { it.sizeBytes })
+    }
+
+    private fun confirmBulk(files: List<MediaFile>, what: String) {
+        if (files.isEmpty()) return
+        val bytes = files.sumOf { it.sizeBytes }
+        val noun = if (files.size == 1) "file" else "files"
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Move ${files.size} $noun?")
+            .setMessage(
+                "${size(bytes)} will move out of $what into quarantine.\n\n" +
+                    "Nothing is deleted. Undo restores the whole batch, and the " +
+                    "files stay on the phone until you purge."
+            )
+            .setPositiveButton("Move ${files.size}") { _, _ -> bulkMove(files) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun bulkMove(files: List<MediaFile>) {
+        header.text = "Moving ${files.size} files…"
+        dayLine.text = ""
+        folderLine.text = ""
+
+        thread {
+            val batch = mutableListOf<Pair<QuarantinedFile, MediaFile>>()
+            for (file in files) {
+                if (!isInsideMediaRoot(file.path)) continue
+                val now = System.currentTimeMillis()
+                val entry = quarantine.moveIn(File(file.path), now)
+                decisions.record(keyOf(file), Verdict.TRASH, now)
+                bitmaps.remove(file.path)
+                if (entry != null) batch += entry to file
+            }
+
+            runOnUiThread {
+                if (batch.isNotEmpty()) history.addLast(batch)
+                index = (index + files.size).coerceAtMost(queue.size)
+                show()
+            }
+        }
+    }
+
     private fun undo() {
-        val last = history.removeLastOrNull() ?: return
-        val (entry, file) = last
-        if (quarantine.restore(entry)) {
-            decisions.forget(keyOf(file))
-            index = (index - 1).coerceAtLeast(0)
-            show()
-        } else {
-            header.text = "Could not restore ${File(file.path).name}"
+        val batch = history.removeLastOrNull() ?: return
+        undoButton.isEnabled = false
+        header.text = "Restoring ${batch.size}…"
+        thread {
+            var restored = 0
+            for ((entry, file) in batch) {
+                if (quarantine.restore(entry)) {
+                    decisions.forget(keyOf(file))
+                    restored++
+                }
+            }
+            runOnUiThread {
+                if (restored > 0) {
+                    index = (index - batch.size).coerceAtLeast(0)
+                } else {
+                    header.text = "Could not restore that batch"
+                }
+                show()
+            }
         }
     }
 
@@ -594,6 +694,9 @@ class DeckActivity : Activity() {
 
     private fun stamp(epochMs: Long): String =
         SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(epochMs))
+
+    private fun dayKey(file: MediaFile): LocalDate =
+        Instant.ofEpochMilli(file.modifiedAt).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private companion object {
         const val EXTRA_FOLDER = "folder"

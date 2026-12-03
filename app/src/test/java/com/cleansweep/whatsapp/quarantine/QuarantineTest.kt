@@ -58,6 +58,21 @@ class QuarantineTest {
     }
 
     @Test
+    fun `restoreAll puts every quarantined file back`() {
+        val q = quarantine()
+        val files = (1..3).map { i ->
+            source("media/bulk-$i.mp4", ByteArray(i * 16)).also { q.moveIn(it, now = 1L) }
+        }
+        assertEquals(3, q.entries().size)
+
+        val restored = q.restoreAll()
+
+        assertEquals(3, restored)
+        assertTrue(q.entries().isEmpty())
+        files.forEach { assertTrue(it.isFile) }
+    }
+
+    @Test
     fun `purge only removes entries at or before the cutoff`() {
         val q = quarantine()
         val old = q.moveIn(source("media/a.mp4", ByteArray(10)), now = 1_000L)!!
