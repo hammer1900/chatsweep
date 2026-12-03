@@ -47,7 +47,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        android:theme="@style/ChatSweep.Window"
         tools:targetApi="36"
         android:allowBackup="false">
 
@@ -59,7 +59,7 @@
             android:name="com.cleansweep.whatsapp.deck.DeckActivity"
             android:exported="false"
             android:label="Review"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+            android:theme="@style/ChatSweep.Window" />
 
         <!--
         Settings: see how many decisions are remembered, and forget them.
@@ -68,7 +68,7 @@
             android:name="com.cleansweep.whatsapp.settings.SettingsActivity"
             android:exported="false"
             android:label="Settings"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+            android:theme="@style/ChatSweep.Window" />
 
         <!--
         Gate 4: the safety net. Lists quarantined files, restores them, and purges.
@@ -77,7 +77,7 @@
             android:name="com.cleansweep.whatsapp.quarantine.QuarantineActivity"
             android:exported="true"
             android:label="Quarantine"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+            android:theme="@style/ChatSweep.Window" />
 
         <!--
         Gate 3: the X-ray. Read-only ranking of WhatsApp's media folders.
@@ -86,7 +86,7 @@
             android:name="com.cleansweep.whatsapp.XrayActivity"
             android:exported="true"
             android:label="ChatSweep"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            android:theme="@style/ChatSweep.Window">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
