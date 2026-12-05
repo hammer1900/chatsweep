@@ -1,7 +1,7 @@
-# WhatsApp Cleaner
+# ChatSweep
 
 A cleaner for the media WhatsApp accumulates on an Android phone. The point is
-not to delete things automatically; it is to make the 13 GB legible and then get
+not to delete things automatically; it is to make the space legible and then get
 out of the way while the user decides.
 
 ## Language

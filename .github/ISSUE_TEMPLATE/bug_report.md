@@ -24,7 +24,7 @@ If applicable, add screenshots or videos to help explain your problem.
 **Device Information (please complete the following information):**
 *   Device: [e.g., Google Pixel 6]
 *   Android OS: [e.g., Android 13]
-*   CleanSweep Version: [e.g., 0.9.5]
+*   ChatSweep Version: [e.g., 0.9.2, from Settings]
 
 **Additional Context**
 Add any other context about the problem here.
