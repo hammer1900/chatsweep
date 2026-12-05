@@ -24,7 +24,9 @@ access.
 | Tests | 39 JVM unit tests |
 | Code | ~2,600 lines, package `com.cleansweep.whatsapp` |
 
-0.9.0 and 0.9.1 were published and retired; 0.9.2 and 0.9.3 remain.
+0.9.0 and 0.9.1 were published and retired; 0.9.2 and 0.9.3 remain. The 0.9.3
+release APK was installed over 0.9.2 and launched, and its debug build carries
+the demo harness used for device checks.
 
 The package name and internal namespace still say `cleansweep` on purpose: 0.9.x
 already shipped under them, and changing the application id would orphan
@@ -53,6 +55,9 @@ gh release create chatsweep-vX.Y.Z app/build/outputs/apk/release/*.apk \
 
 Never `git push --tags`. The eight `v0.9.x` tags that are not prefixed came in
 with the fork and belong to upstream.
+
+A published tag or release is immutable. A bad build or a regression goes out as
+a new patch; never re-tag, delete a tag, or edit a release.
 
 ## Structure
 
@@ -88,19 +93,35 @@ Ranked roughly by value:
 2. Internationalisation: strings are still hardcoded in Kotlin.
 3. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
 4. Decide deliberately about Google Play, rather than drifting into it.
-5. Regenerate the store screenshots; the Quarantine shot still shows "24 h".
 
 ## Next
 
-0.9.4 candidates, in order:
+### 0.9.4 (agreed)
 
-1. Undo for keeps, with duplicate-index revocation by path.
-2. Quarantine thumbnails and an Open action; virtualise that list first.
-3. Measure the deck open before adding a scan cache; regardless, the deck
-   needs the All Files Access check the X-ray already has.
+1. Undo for keeps, with the prior decision restored and duplicate-index
+   entries revoked by path.
+2. Quarantine thumbnails and an Open action. Open hands the file to the user's
+   chosen app, which covers documents; there is no in-app document viewer.
+   Virtualise the list before adding thumbnails.
+3. Measure how long the deck takes to open before adding a scan cache. If it is
+   fast, fix the two real bugs instead: the X-ray does not refresh on return,
+   and the deck never checks All Files Access.
+4. Regenerate the store screenshots on a debug demo root, then prepare the next
+   Orion submission. Do not edit the pending issue #4035.
 
-Deferred: a document viewer, and cross-storage matching against the phone's own
-gallery.
+### After 0.9.4
+
+1. Save to phone: copy a WhatsApp file into the gallery and index it, so the
+   WhatsApp copy can be trashed safely. Works without any matching.
+2. Identical copy on this phone: MediaStore size prefilter, then SHA-256, shown
+   as a hint. Exact bytes only.
+3. Perceptual matching for re-encoded media: only with its own ADR, a measured
+   case for it, and a false-positive policy.
+4. Cross-storage scanning at all needs its own ADR; ADR 0003 scopes the app to
+   WhatsApp media.
+
+Not building: an in-app document viewer or PDF renderer. Open-with is the
+honest answer, and Android has no general document renderer.
 
 ## Not planned
 
