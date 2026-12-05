@@ -28,3 +28,7 @@ google-services.json
 /app/release/baselineProfiles/
 
 # NOTE: do not ignore *.sh — tools/measure-whatsapp.sh is a tracked script.
+
+# Android Studio inspection exports
+/.xml
+/.descriptions.xml
