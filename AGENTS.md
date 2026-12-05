@@ -7,15 +7,15 @@ in `../AGENTS.md`. They are not repeated here.
 
 - A WhatsApp media cleaner for Android: an X-ray of where the storage went, a
   one-file-at-a-time deck where a keep is a 90-day lease, and a quarantine that
-  can be undone for 24 hours.
+  can be undone for three days before it purges itself.
 - Package id: `io.github.hammer1900.chatsweep`. Permanent since 0.9.0.
 - Repo: <https://github.com/hammer1900/chatsweep> · GPL-3.0-or-later ·
   minSdk 30, compile/target SDK 36.
-- Current version: 0.9.2, tag `chatsweep-v0.9.2`, `versionCode` 5.
+- Current version: 0.9.3, tag `chatsweep-v0.9.3`, `versionCode` 6.
 
 ## Status
 
-Shipped as a signed 0.9.2 on GitHub releases. Orion submission is pending;
+Shipped as a signed 0.9.3 on GitHub releases. Orion submission is pending;
 F-Droid becomes available after 2027-03-03. Detail, including the release
 ritual and channel states, is in [`docs/state.md`](docs/state.md).
 
@@ -26,8 +26,8 @@ export ANDROID_HOME=~/Android/Sdk
 ./gradlew testDebugUnitTest assembleDebug     # ~3 min from cold
 ```
 
-Green means 27 JVM unit tests pass. The debug APK is
-`app/build/outputs/apk/debug/chatsweep-v0.9.2-debug.apk` and carries an
+Green means 39 JVM unit tests pass. The debug APK is
+`app/build/outputs/apk/debug/chatsweep-v0.9.3-debug.apk` and carries an
 `applicationIdSuffix` of `.debug`, so it installs alongside the release.
 
 `./gradlew assembleRelease` needs the signing material below. It is slower
@@ -35,6 +35,16 @@ Green means 27 JVM unit tests pass. The debug APK is
 
 Device-level checks (folder scanning, quarantine purge, the video player) need
 the test phone; nothing in the JVM suite covers them.
+
+The debug build exports the deck and accepts `--es root <dir>` (release ignores
+both), so it can review a throwaway tree instead of real media:
+
+```sh
+adb shell am start -n <pkg>.debug/com.cleansweep.whatsapp.deck.DeckActivity \
+  --es root /sdcard/Movies/ChatSweepTest --es folder VIDEO
+```
+
+The tree must mirror WhatsApp's layout, e.g. `WhatsApp Video/Sent/`.
 
 ## Signing
 
@@ -73,7 +83,7 @@ reference only; do not merge its tree back.
 
 ## Store channels
 
-- **GitHub releases:** live, 0.9.2.
+- **GitHub releases:** live, 0.9.3.
 - **Orion:** issue #4035, awaiting batch approval. `releaseKeyword` is `"apk"`.
   Process and JSON template: `../store-submission.md`.
 - **F-Droid:** application due after 2027-03-03 (three-month activity clock
@@ -84,9 +94,10 @@ reference only; do not merge its tree back.
 
 `com.cleansweep.whatsapp` (package name kept for diff continuity with upstream):
 
+- `ChatSweepApp.kt` — application start; runs the quarantine sweep.
 - `XrayActivity.kt` — Compose X-ray.
-- `deck/` — deck review, Views + Media3 player.
-- `quarantine/` — quarantine list and purge.
+- `deck/` — deck review, Views + Media3 player, `SessionTally` for the summary.
+- `quarantine/` — quarantine list, restore, three-day expiry.
 - `settings/` — settings.
 - `decisions/` — `DecisionStore`, `DuplicateIndex`, `FileHash`.
 - `WhatsAppScanner.kt`, `WhatsAppStorage.kt`, `CacheCleaner.kt`.
@@ -103,6 +114,10 @@ ADRs are in `docs/adr/`; domain language is in `GLOSSARY.md`.
   nothing, and the app must say so rather than show an empty X-ray.
 - The phone's window background is `#1B1B1F`; short screens need the
   `ChatSweep.Window` theme or a lighter band shows below the content.
+- The Gradle `namespace` is `com.cleansweep`, while the Kotlin packages are
+  `com.cleansweep.whatsapp`. Manifest components must therefore be fully
+  qualified; a relative `.Name` resolves against the wrong package and crashes
+  at launch, which no JVM test or `assembleDebug` catches.
 - The 0.9.0 first-launch scan stalled once at "Scanning…" with 0% CPU and never
   reproduced. If it happens again, add a timeout and an error state instead of
   retrying blind.
@@ -110,8 +125,11 @@ ADRs are in `docs/adr/`; domain language is in `GLOSSARY.md`.
 ## Do not
 
 - Add network access, analytics, ads, or a new permission without asking. The
-  app declares exactly one permission (`MANAGE_EXTERNAL_STORAGE`).
-- Delete media without a confirmation, or make the purge anything other than
-  the one red, irreversible action.
+  app asks for exactly one permission of its own
+  (`MANAGE_EXTERNAL_STORAGE`); Media3 merges `ACCESS_NETWORK_STATE` and
+  `WAKE_LOCK` into the manifest, so never claim the merged manifest has one.
+- Delete media without a confirmation, except the quarantine expiry: a trashed
+  file becomes permanent after three days, announced in the UI. The red purge is
+  the only irreversible action the user starts.
 - Publish screenshots containing real personal media. Store assets use
   generated demo content only.

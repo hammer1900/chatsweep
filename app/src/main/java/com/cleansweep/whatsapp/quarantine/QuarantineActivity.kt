@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import java.text.SimpleDateFormat
@@ -17,7 +18,7 @@ import kotlin.concurrent.thread
 /**
  * The safety net, visible. Lists what is parked, lets each file go back, and
  * gives the user the two levers that free space: purge now, or the automatic
- * purge after 24 hours.
+ * purge three days after trashing.
  *
  * Nothing here can remove a file from WhatsApp; it can only remove files that
  * were already moved into quarantine.
@@ -25,15 +26,18 @@ import kotlin.concurrent.thread
 class QuarantineActivity : Activity() {
 
     private lateinit var quarantine: Quarantine
+    private lateinit var decisions: DecisionStore
     private lateinit var summary: TextView
     private lateinit var list: LinearLayout
     private lateinit var selfTestResult: TextView
+    private var purgedOnOpen = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         quarantine = Quarantine(File(getExternalFilesDir(null), "quarantine")).ensure()
-        quarantine.purgeOlderThan(System.currentTimeMillis() - UNDO_WINDOW_MS)
+        decisions = DecisionStore(File(filesDir, "decisions.tsv"))
+        purgedOnOpen = quarantine.purgeExpired(System.currentTimeMillis())
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -68,7 +72,13 @@ class QuarantineActivity : Activity() {
         }, block())
 
         root.addView(ViewStyle.button(this, "Restore everything", ViewStyle.Kind.NEUTRAL) {
-            val n = quarantine.restoreAll()
+            var n = 0
+            for (entry in quarantine.entries()) {
+                if (quarantine.restore(entry)) {
+                    decisions.forgetByPath(entry.originalPath)
+                    n++
+                }
+            }
             render()
             summary.text = "$n files restored"
             renderSummary()
@@ -134,6 +144,7 @@ class QuarantineActivity : Activity() {
 
             row.addView(ViewStyle.button(this, "Restore", ViewStyle.Kind.NEUTRAL) {
                 val ok = quarantine.restore(entry)
+                if (ok) decisions.forgetByPath(entry.originalPath)
                 render()
                 if (!ok) summary.text = "Could not restore; file may be missing"
             })
@@ -151,7 +162,7 @@ class QuarantineActivity : Activity() {
 
         android.app.AlertDialog.Builder(this)
             .setTitle("Delete $count files for good?")
-            .setMessage("${mb(bytes)} leaves the phone. This is the only irreversible action in the app.")
+            .setMessage("${mb(bytes)} leaves the phone. This is the only irreversible action you start.")
             .setPositiveButton("Delete") { _, _ ->
                 val purged = quarantine.purgeAll()
                 render()
@@ -168,7 +179,9 @@ class QuarantineActivity : Activity() {
         val orphans = quarantine.orphans().size
         val noun = if (entries.size == 1) "file" else "files"
         summary.text = buildString {
-            append("${entries.size} $noun · ${mb(bytes)} reclaimable · auto-purge after 24 h")
+            append("${entries.size} $noun · ${mb(bytes)} reclaimable · ")
+            append("purged $RETENTION_DAYS days after trashing")
+            if (purgedOnOpen > 0) append(" · $purgedOnOpen expired purged on open")
             if (orphans > 0) append(" · $orphans unclaimed")
         }
     }
@@ -240,6 +253,7 @@ class QuarantineActivity : Activity() {
         SimpleDateFormat("dd MMM HH:mm", Locale.US).format(Date(epochMs))
 
     private companion object {
-        const val UNDO_WINDOW_MS = 24L * 60 * 60 * 1000
+        /** Single source of truth lives in [Quarantine.RETENTION_MS]. */
+        val RETENTION_DAYS: Long = Quarantine.RETENTION_MS / (24L * 60 * 60 * 1000)
     }
 }

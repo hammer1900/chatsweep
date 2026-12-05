@@ -135,4 +135,46 @@ class QuarantineTest {
         assertEquals(null, entry)
         assertTrue(q.entries().isEmpty())
     }
+
+    @Test
+    fun `the sweep drops files at the retention edge and keeps younger ones`() {
+        val day = 24L * 60 * 60 * 1000
+        val now = 30L * day
+        val q = quarantine()
+        val expired = q.moveIn(source("media/old.mp4", ByteArray(4)), now - Quarantine.RETENTION_MS)!!
+        val fresh = q.moveIn(source("media/new.mp4", ByteArray(4)), now - Quarantine.RETENTION_MS + 1)!!
+
+        assertEquals(1, q.purgeExpired(now))
+
+        assertFalse(q.storedFile(expired.id).exists())
+        assertTrue(q.storedFile(fresh.id).isFile)
+        assertEquals(listOf(fresh.id), q.entries().map { it.id })
+    }
+
+    @Test
+    fun `the sweep is idempotent`() {
+        val now = 10L * 24 * 60 * 60 * 1000
+        val q = quarantine()
+        q.moveIn(source("media/a.mp4", ByteArray(4)), now - Quarantine.RETENTION_MS - 1)
+
+        assertEquals(1, q.purgeExpired(now))
+        assertEquals(0, q.purgeExpired(now))
+    }
+
+    @Test
+    fun `a failed delete keeps the journal entry for a later sweep`() {
+        val now = 10L * 24 * 60 * 60 * 1000
+        val q = quarantine()
+        val entry = q.moveIn(source("media/stuck.mp4", ByteArray(8)), now = 1L)!!
+
+        // Replace the quarantined file with a non-empty directory: delete() fails,
+        // which is what a locked or read-only file looks like to the sweep.
+        val stored = q.storedFile(entry.id)
+        stored.delete()
+        stored.mkdirs()
+        File(stored, "child").writeBytes(ByteArray(1))
+
+        assertEquals(0, q.purgeExpired(now))
+        assertEquals(listOf(entry.id), q.entries().map { it.id })
+    }
 }

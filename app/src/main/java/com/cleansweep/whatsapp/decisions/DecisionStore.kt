@@ -56,6 +56,24 @@ class DecisionStore(private val file: File) {
         if (map.remove(key) != null) save(map)
     }
 
+    /**
+     * Forget every decision for [path], whatever size and modified time it had.
+     *
+     * Quarantine's journal does not store the modified time, so a file restored
+     * from the Quarantine screen cannot rebuild its [key]. Forgetting by path is
+     * the safe direction: a file that comes back must be reviewable again, and
+     * the only cost is re-deciding a re-downloaded copy.
+     */
+    fun forgetByPath(path: String): Int {
+        val map = load()
+        val prefix = "$path|"
+        val keys = map.keys.filter { it.startsWith(prefix) }
+        if (keys.isEmpty()) return 0
+        keys.forEach { map.remove(it) }
+        save(map)
+        return keys.size
+    }
+
     fun clear() {
         cache = mutableMapOf()
         file.delete()

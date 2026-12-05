@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+    Device checks need to open the deck directly with its test-root extras.
+    Debug builds only; the release manifest keeps DeckActivity unexported.
+    -->
+    <application>
+        <activity
+            android:name="com.cleansweep.whatsapp.deck.DeckActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>

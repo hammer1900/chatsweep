@@ -56,8 +56,9 @@ import java.util.Locale
 
 /**
  * Gate 3: the X-ray. Ranks WhatsApp's media folders by apparent size and shows
- * the Root / Sent / Private split when a row is tapped. Read-only on purpose:
- * nothing on this screen can delete a file.
+ * the Root / Sent / Private split when a row is tapped. Read-only for media:
+ * the only thing it can clear is WhatsApp's regenerable cache, after a
+ * confirmation.
  */
 class XrayActivity : ComponentActivity() {
 
@@ -119,7 +120,7 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
     ) {
         Text("X-ray", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Where WhatsApp's storage goes. Tap a folder for the split. Read-only.",
+            "Where WhatsApp's storage goes. Tap a folder for the split. Media is read-only.",
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

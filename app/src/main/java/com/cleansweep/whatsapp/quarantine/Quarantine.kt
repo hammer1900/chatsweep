@@ -17,7 +17,7 @@ data class QuarantinedFile(
 
 /**
  * The safety net. A "delete" in ChatSweep is a move into here, so the file is
- * gone from WhatsApp's point of view but can be put back for 24 hours.
+ * gone from WhatsApp's point of view but can be put back for three days.
  *
  * Design rules that matter:
  *  - The journal is written *after* the bytes are safely in quarantine, then
@@ -45,7 +45,7 @@ class Quarantine(private val root: File) {
     fun storedFile(id: String): File = File(root, id)
 
     /** Move [source] into quarantine and record it. Returns null if it was not a file. */
-    fun moveIn(source: File, now: Long): QuarantinedFile? {
+    fun moveIn(source: File, now: Long): QuarantinedFile? = synchronized(LOCK) {
         if (!source.isFile) return null
         ensure()
 
@@ -78,14 +78,15 @@ class Quarantine(private val root: File) {
 
         val entry = QuarantinedFile(id, source.absolutePath, dest.length(), now)
         appendJournal(entry)
-        return entry
+        entry
     }
 
-    fun entries(): List<QuarantinedFile> =
+    fun entries(): List<QuarantinedFile> = synchronized(LOCK) {
         if (!journal.isFile) emptyList() else readJournal(journal)
+    }
 
     /** Put [entry] back where it came from. Removes the journal entry either way. */
-    fun restore(entry: QuarantinedFile): Boolean {
+    fun restore(entry: QuarantinedFile): Boolean = synchronized(LOCK) {
         val stored = storedFile(entry.id)
         if (!stored.isFile) {
             removeJournalEntry(entry.id)
@@ -127,16 +128,29 @@ class Quarantine(private val root: File) {
         return restored
     }
 
+    /**
+     * Delete everything trashed longer ago than [RETENTION_MS]. This is the
+     * sweep that runs without the user opening the Quarantine screen; it is
+     * called when the app process starts.
+     */
+    fun purgeExpired(now: Long): Int = purgeOlderThan(now - RETENTION_MS)
+
     /** Delete quarantined files moved at or before [cutoff]. Returns how many went. */
-    fun purgeOlderThan(cutoff: Long): Int {
+    fun purgeOlderThan(cutoff: Long): Int = synchronized(LOCK) {
         var purged = 0
         for (entry in entries()) {
-            if (entry.movedAt <= cutoff) {
-                if (storedFile(entry.id).delete()) purged++
+            if (entry.movedAt > cutoff) continue
+            val stored = storedFile(entry.id)
+            // Missing is fine: the bytes are already gone. A failed delete is not:
+            // keep the journal entry so a later sweep can try again, instead of
+            // leaving unclaimed bytes nothing will ever retry.
+            val gone = !stored.exists() || stored.delete()
+            if (gone) {
+                purged++
                 removeJournalEntry(entry.id)
             }
         }
-        return purged
+        purged
     }
 
     /** Purge everything: journal entries and files no entry claims. */
@@ -146,12 +160,12 @@ class Quarantine(private val root: File) {
      * Delete unclaimed files. These can only come from an interrupted move, and
      * they live in our own folder, so they are safe to drop.
      */
-    fun purgeOrphans(): Int {
+    fun purgeOrphans(): Int = synchronized(LOCK) {
         var purged = 0
         for (file in orphans()) {
             if (file.delete()) purged++
         }
-        return purged
+        purged
     }
 
     /** Files in the folder that no journal entry claims, e.g. after a crash. */
@@ -164,7 +178,7 @@ class Quarantine(private val root: File) {
             ?: emptyList()
     }
 
-    fun totalBytes(): Long = entries().sumOf { it.sizeBytes }
+    fun totalBytes(): Long = synchronized(LOCK) { entries().sumOf { it.sizeBytes } }
 
     // ------------------------------------------------------------------ internals
 
@@ -231,8 +245,18 @@ class Quarantine(private val root: File) {
         }
     }
 
-    private companion object {
-        const val JOURNAL_NAME = "journal.tsv"
-        const val PART_SUFFIX = ".part"
+    companion object {
+        /** How long a trashed file can be taken back before the sweep deletes it. */
+        const val RETENTION_MS = 3L * 24 * 60 * 60 * 1000
+
+        /**
+         * One process-wide lock for every journal mutation. The launch sweep, the
+         * Quarantine screen and the deck all touch the same journal, and it is a
+         * read-modify-write file: two writers can drop each other's entries.
+         */
+        private val LOCK = Any()
+
+        private const val JOURNAL_NAME = "journal.tsv"
+        private const val PART_SUFFIX = ".part"
     }
 }

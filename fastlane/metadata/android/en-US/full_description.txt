@@ -6,10 +6,10 @@ A ranked breakdown of every folder WhatsApp writes: video, images, documents, vo
 THE DECK
 One file at a time, oldest first. Drag left to trash, drag right to keep, tap to play. The next card is ready before the current one leaves, so nothing feels like it waits on a disk read.
 
-Two piles: files you have never seen, and files whose keep has expired. A keep lasts 90 days, not forever. Old keeps come back for a second look, forty at a time, so the archive stays honest without turning into a chore.
+Two piles: files you have never seen, and files whose keep has expired. A keep lasts 90 days, not forever. Old keeps come back for a second look, oldest first, so the archive stays honest without turning into a chore. When you are done, Done shows what the visit actually did: kept, trashed, and how much moved to quarantine.
 
 QUARANTINE
-Nothing is deleted straight away. Trashed files move to quarantine, where they can be restored for 24 hours, or purged immediately if you want the space back now. Purging is the only irreversible action in the app, and it asks first.
+Nothing is deleted straight away. Trashed files move to quarantine, where they can be restored for three days, or purged immediately if you want the space back now. After three days they are deleted automatically, the next time the app opens. The red purge button is the only irreversible action you start, and it asks first.
 
 DUPLICATE BADGE
 Files you keep are fingerprinted. If an identical copy turns up later, the card says so and offers to trash it in one tap. Only compares against files you chose to keep.

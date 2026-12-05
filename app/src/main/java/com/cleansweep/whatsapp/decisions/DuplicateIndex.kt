@@ -15,10 +15,13 @@ class DuplicateIndex(private val file: File) {
 
     private var map: MutableMap<String, String>? = null
 
+    @Synchronized
     fun isEmpty(): Boolean = load().isEmpty()
 
+    @Synchronized
     fun pathFor(hash: String): String? = load()[hash]
 
+    @Synchronized
     fun add(hash: String, path: String) {
         val loaded = load()
         if (loaded.containsKey(hash)) return
@@ -32,11 +35,13 @@ class DuplicateIndex(private val file: File) {
         }
     }
 
+    @Synchronized
     fun clear() {
         map = mutableMapOf()
         file.delete()
     }
 
+    @Synchronized
     private fun load(): MutableMap<String, String> {
         cache()?.let { return it }
 

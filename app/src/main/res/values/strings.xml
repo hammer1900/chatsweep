@@ -191,6 +191,11 @@
         <item quantity="other">%d files could not be read</item>
     </plurals>
 
+    <!--
+    Upstream CleanSweep duplicate-finder strings. ChatSweep has no finder (ADR
+    0004): these are unreferenced and must not be revived. The shipped duplicate
+    aid is the per-card badge in DeckActivity.
+    -->
     <!-- Duplicates Screen -->
     <string name="duplicate_finder_title">Duplicate Finder</string>
     <string name="scanning_phase">Scanning…</string>

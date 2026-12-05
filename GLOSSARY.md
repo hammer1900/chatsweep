@@ -1,8 +1,9 @@
 # ChatSweep
 
-A cleaner for the media WhatsApp accumulates on an Android phone. The point is
-not to delete things automatically; it is to make the space legible and then get
-out of the way while the user decides.
+A cleaner for the media WhatsApp accumulates on an Android phone. It never
+deletes media the user has not trashed; it makes the space legible and then gets
+out of the way while the user decides. A trashed file stays restorable in
+quarantine for three days before it is purged.
 
 ## Language
 
@@ -53,25 +54,34 @@ delete.
 _Avoid_: reclaimed, cleared
 
 **Quarantine**:
-This app's own holding folder, where selected files sit for 24 hours before the
-purge, so a mistake can be undone.
+This app's own holding folder, where trashed files sit for three days before an
+automatic purge, so a mistake can be undone. Files older than three days are
+removed the next time the app starts.
 _Avoid_: trash, bin, holding area, backup
 
 **Purge**:
-Permanent removal of files from quarantine.
+Permanent removal of files from quarantine. The red button does it now; the
+three-day expiry does it at the next app start.
 _Avoid_: empty trash, delete forever, clean
 
 **X-ray**:
-The read-only screen that ranks media folders by size. It never deletes.
+The screen that ranks media folders by size. It never touches WhatsApp media;
+cache folders can be cleared after a confirmation.
 _Avoid_: dashboard, overview, breakdown
 
 **Deck**:
 The one-file-at-a-time review screen where each file is kept or trashed.
 _Avoid_: swiper, cards, swipe screen
 
+**Review session**:
+One continuous visit to one folder's deck, from opening it to pressing Done or
+leaving. It is not persisted: it ends when the app process does.
+_Avoid_: run, batch, pass
+
 **Decision**:
-A permanent keep-or-trash verdict on one file, identified by its path, size and
-modified time. A decided file does not appear in later decks.
+A keep-or-trash verdict on one file, identified by its path, size and modified
+time. A trash is permanent until restored or forgotten. A keep is a 90-day
+lease: the file returns to Revisit when the lease expires.
 _Avoid_: swipe, vote, mark, status
 
 **Reset**:
@@ -80,7 +90,7 @@ _Avoid_: clear cache, start over
 
 **Bulk brake**:
 The shortcuts that act on a whole day or a whole folder instead of a single
-file, because reviewing 1,500 videos one at a time is not a plan.
+file. Removed in 0.9.2; the deck is the only way to decide.
 _Avoid_: bulk actions, batch, mass delete
 
 **Sacrificial file**:

@@ -7,40 +7,21 @@
     <!-- ===================================================================================== -->
 
     <!--
-    CORE FILE ACCESS PERMISSIONS
-    The app's primary function is to manage, sort, and delete media files across the entire
-    device storage. This requires broad file system access.
-    -->
-
-    <!--
     [MANDATORY] All Files Access for Android 11 (API 30) and above.
-    This is the primary permission for the app's core functionality. It is required for:
-    1.  Reliable file operations (move, rename, delete) across all directories, which the
-        MediaStore API does not robustly support.
-    2.  Discovering 100% of media files, including those in directories that the MediaStore
-        may not have indexed, ensuring no files are missed during sorting or duplicate scans.
-    3.  Efficiently calculating folder sizes and item counts via direct file system access,
-        which is significantly faster and more accurate than MediaStore queries.
+    The app moves, restores and deletes files inside WhatsApp's media tree, which
+    MediaStore does not support reliably. This is the only permission the app
+    asks the user for; dependencies merge normal permissions of their own (see
+    AGENTS.md).
     -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
-    <!--
-    BACKGROUND OPERATION PERMISSIONS
-    Required for running tasks like the duplicate scanner as a foreground service.
-    -->
-
-    <!-- Allows the app to create foreground services to perform long-running tasks (e.g., duplicate scan) with a persistent notification. -->
-    <!-- Required for API 34+ when using the "dataSync" foregroundServiceType, which is appropriate for file processing. -->
-    <!-- Allows the service to continue running even if the device's screen is turned off. Essential for completing long scans. -->
-
-    <!-- NOTIFICATION PERMISSION -->
-
     <!-- ===================================================================================== -->
     <!-- APPLICATION DEFINITION                                                              -->
     <!-- ===================================================================================== -->
     <application
+        android:name="com.cleansweep.whatsapp.ChatSweepApp"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -57,6 +38,7 @@
         -->
         <activity
             android:name="com.cleansweep.whatsapp.deck.DeckActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:label="Review"
             android:theme="@style/ChatSweep.Window" />

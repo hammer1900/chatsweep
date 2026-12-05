@@ -1,9 +1,13 @@
 package com.cleansweep.whatsapp.deck
 
 import android.app.Activity
+import android.app.Dialog
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
@@ -13,10 +17,13 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewGroup
+import android.view.Window
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.media3.common.MediaItem
@@ -34,12 +41,14 @@ import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.decisions.FileHash
 import com.cleansweep.whatsapp.decisions.Verdict
 import com.cleansweep.whatsapp.quarantine.Quarantine
+import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.quarantine.QuarantinedFile
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
@@ -54,7 +63,7 @@ import kotlin.math.abs
  * Safety rules enforced here, not just documented:
  *  - only files under WhatsAppStorage.mediaRoot can be moved;
  *  - a missing file is skipped rather than treated as an error;
- *  - every trash is reversible until the 24-hour purge;
+ *  - every trash is reversible until the three-day purge;
  *  - gestures only start on the card, so pressing Trash never also plays the file.
  */
 class DeckActivity : Activity() {
@@ -77,7 +86,8 @@ class DeckActivity : Activity() {
         val pile: Pile,
         val index: Int,
         val quarantined: QuarantinedFile,
-        val file: MediaFile
+        val file: MediaFile,
+        val duplicate: Boolean
     )
 
     private val history = ArrayDeque<UndoEntry>()
@@ -85,7 +95,7 @@ class DeckActivity : Activity() {
     private lateinit var header: TextView
     private lateinit var newTab: TextView
     private lateinit var revisitTab: TextView
-    private lateinit var duplicateHint: TextView
+    private lateinit var duplicateHint: Button
     private lateinit var footer: TextView
     private lateinit var card: FrameLayout
     private lateinit var poster: ImageView
@@ -99,8 +109,14 @@ class DeckActivity : Activity() {
     private val ticker = Handler(Looper.getMainLooper())
     private lateinit var undoButton: Button
     private lateinit var emptyButton: Button
+    private lateinit var doneButton: Button
     private lateinit var trashStamp: TextView
     private lateinit var keepStamp: TextView
+
+    private val tally = SessionTally()
+    private var summaryDialog: Dialog? = null
+    private var duplicateTrashPending = false
+    private var loading = true
 
     private var tracking = false
     private var downX = 0f
@@ -109,8 +125,8 @@ class DeckActivity : Activity() {
     private var velocity: VelocityTracker? = null
     private var animating = false
 
-    @Volatile
-    private var currentHash: String? = null
+    /** Hash per card path, so a slow hash can never land on the next card. */
+    private val hashes = ConcurrentHashMap<String, String>()
 
     private val bitmaps = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean =
@@ -120,7 +136,7 @@ class DeckActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        mediaRoot = WhatsAppStorage.mediaRoot(Environment.getExternalStorageDirectory())
+        mediaRoot = resolveMediaRoot()
         folder = runCatching {
             MediaFolder.valueOf(intent?.getStringExtra(EXTRA_FOLDER) ?: MediaFolder.VIDEO.name)
         }.getOrDefault(MediaFolder.VIDEO)
@@ -153,6 +169,7 @@ class DeckActivity : Activity() {
             setTextColor(Color.parseColor(ViewStyle.TEXT))
         }
         root.addView(header)
+        header.text = "Scanning ${folder.label}…"
 
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -162,14 +179,33 @@ class DeckActivity : Activity() {
         tabs.addView(newTab)
         revisitTab = tabView().apply { setOnClickListener { switchTo(Pile.REVISIT) } }
         tabs.addView(revisitTab)
+        tabs.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        doneButton = ViewStyle.button(this, "Done", ViewStyle.Kind.NEUTRAL) { endSession() }.apply {
+            isEnabled = false
+        }
+        tabs.addView(
+            doneButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         root.addView(tabs)
 
-        duplicateHint = TextView(this).apply {
-            textSize = 12f
+        duplicateHint = ViewStyle.button(this, "", ViewStyle.Kind.NEUTRAL) {
+            if (!animating && currentIndex() < currentList().size) {
+                duplicateTrashPending = true
+                animateOut(-1)
+            }
+        }.apply {
+            textSize = 13f
             setTextColor(Color.parseColor(ViewStyle.WARNING))
-            setPadding(0, 8, 0, 0)
+            background = ViewStyle.outline(ViewStyle.WARNING)
             visibility = View.GONE
-            setOnClickListener { animateOut(-1) }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         root.addView(duplicateHint)
 
@@ -438,11 +474,14 @@ class DeckActivity : Activity() {
             newIndex = 0
             revisitIndex = 0
             pile = if (fresh.isNotEmpty()) Pile.NEW else Pile.REVISIT
+            loading = false
+            doneButton.isEnabled = true
             show()
         }
     }
 
     private fun show() {
+        duplicateTrashPending = false
         clearPlayer()
         resetCard()
         updateTabs()
@@ -503,6 +542,13 @@ class DeckActivity : Activity() {
         placeholder.text = "You are caught up.\nNew files will appear here as they arrive."
         placeholder.visibility = View.VISIBLE
         emptyButton.visibility = View.VISIBLE
+        if (tally.isEmpty) {
+            emptyButton.text = "Back to X-ray"
+            emptyButton.setOnClickListener { finish() }
+        } else {
+            emptyButton.text = "See session summary"
+            emptyButton.setOnClickListener { showSummary() }
+        }
         updateTabs()
         updateFooter()
     }
@@ -522,23 +568,39 @@ class DeckActivity : Activity() {
     // ------------------------------------------------------------------ duplicates
 
     private fun checkDuplicate(file: MediaFile) {
-        currentHash = null
         if (duplicates.isEmpty()) return
 
         thread {
             val hash = FileHash.sha256(File(file.path)) ?: return@thread
-            currentHash = hash
-            val existing = duplicates.pathFor(hash) ?: return@thread
-            if (existing == file.path) return@thread
+            if (!isCurrent(file.path)) return@thread
+            hashes[file.path] = hash
 
+            val existing = duplicates.pathFor(hash) ?: return@thread
             runOnUiThread {
-                if (isCurrent(file.path)) {
-                    duplicateHint.text =
-                        "identical to ${File(existing).name} — tap here to trash this copy"
-                    duplicateHint.visibility = View.VISIBLE
+                if (!isCurrent(file.path)) return@runOnUiThread
+                if (existing == file.path) return@runOnUiThread
+                if (!isStillKept(existing)) return@runOnUiThread
+                // The glossary calls Sent the cheap pile: never suggest deleting
+                // a received copy and keeping the one that was sent.
+                if (file.section != Section.SENT &&
+                    File(existing).parentFile?.name == "Sent"
+                ) {
+                    return@runOnUiThread
                 }
+                duplicateHint.text = "Identical to ${File(existing).name} · trash this copy"
+                duplicateHint.visibility = View.VISIBLE
             }
         }
+    }
+
+    /** The badge may only point at a file that still exists and is still kept. */
+    private fun isStillKept(path: String): Boolean {
+        val twin = File(path)
+        if (!twin.isFile) return false
+        val decision = decisions.get(
+            DecisionStore.key(path, twin.length(), twin.lastModified())
+        ) ?: return false
+        return decision.verdict == Verdict.KEEP
     }
 
     private fun isCurrent(path: String): Boolean {
@@ -554,11 +616,21 @@ class DeckActivity : Activity() {
         val now = System.currentTimeMillis()
 
         decisions.recordKeep(keyOf(current), now)
+        tally.keep(current.sizeBytes)
 
-        val known = currentHash
+        val known = hashes[current.path]
         thread {
             val hash = known ?: FileHash.sha256(File(current.path))
-            if (hash != null) duplicates.add(hash, current.path)
+            if (hash != null) {
+                duplicates.add(hash, current.path)
+                // The next card may have been checked before this entry landed,
+                // so give it a second look now that the index has it.
+                runOnUiThread {
+                    val list = currentList()
+                    val index = currentIndex()
+                    if (index < list.size) checkDuplicate(list[index])
+                }
+            }
         }
 
         advance()
@@ -569,19 +641,25 @@ class DeckActivity : Activity() {
         val current = currentList()[currentIndex()]
 
         if (!isInsideMediaRoot(current.path)) {
+            duplicateTrashPending = false
             header.text = "Refusing: ${current.path} is outside WhatsApp"
             return
         }
 
         val entry = quarantine.moveIn(File(current.path), System.currentTimeMillis())
         if (entry == null) {
+            duplicateTrashPending = false
             setIndex(currentIndex() + 1)
             show()
             return
         }
 
+        val wasDuplicate = duplicateTrashPending
+        duplicateTrashPending = false
         decisions.recordTrash(keyOf(current), System.currentTimeMillis())
-        history.addLast(UndoEntry(pile, currentIndex(), entry, current))
+        history.addLast(UndoEntry(pile, currentIndex(), entry, current, wasDuplicate))
+        tally.trash(entry.sizeBytes)
+        if (wasDuplicate) tally.duplicateTrash()
         bitmaps.remove(current.path)
         advance()
     }
@@ -594,6 +672,8 @@ class DeckActivity : Activity() {
             runOnUiThread {
                 if (restored) {
                     decisions.forget(keyOf(last.file))
+                    tally.undoTrash(last.quarantined.sizeBytes)
+                    if (last.duplicate) tally.undoDuplicateTrash()
                     pile = last.pile
                     setIndex(last.index)
                 } else {
@@ -612,6 +692,136 @@ class DeckActivity : Activity() {
         }
         show()
     }
+
+    // ------------------------------------------------------------------ session
+
+    private fun endSession() {
+        if (loading) return
+        if (tally.isEmpty) {
+            finish()
+            return
+        }
+        showSummary()
+    }
+
+    /**
+     * The scoreboard. Read-only on purpose: purging stays the one red action on
+     * the Quarantine screen, so the summary never becomes a second entry point.
+     */
+    private fun showSummary() {
+        if (summaryDialog != null) return
+        runCatching { player.pause() }
+        clearPlayer()
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(28), dp(48), dp(28), dp(28))
+            setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
+        }
+
+        content.addView(TextView(this).apply {
+            text = "This visit · ${folder.label}"
+            textSize = 12f
+            letterSpacing = 0.08f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+        })
+        content.addView(TextView(this).apply {
+            text = "Session done"
+            textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            setPadding(0, dp(4), 0, dp(16))
+        })
+
+        content.addView(summaryLine("Decided", count(tally.decidedCount, "file")))
+        if (tally.keptCount > 0) {
+            content.addView(summaryLine("Kept", "${tally.keptCount} · 90-day lease"))
+        }
+        if (tally.trashedCount > 0) {
+            content.addView(summaryLine("Trashed", "${tally.trashedCount} · quarantine"))
+            content.addView(summaryLine("Reclaimable", size(tally.trashedBytes)))
+        }
+        if (tally.duplicateCount > 0) {
+            content.addView(
+                summaryLine("Duplicates", count(tally.duplicateCount, "copy", "copies"))
+            )
+        }
+
+        content.addView(TextView(this).apply {
+            text = if (tally.trashedCount > 0) {
+                "Trashed files are purged automatically ${retentionDays()} days after " +
+                    "trashing — the next time ChatSweep opens after that. They can be " +
+                    "restored from Quarantine until then."
+            } else {
+                "Nothing was trashed this visit. Kept files are on a 90-day lease and " +
+                    "will ask for review again when it runs out."
+            }
+            textSize = 13f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(20), 0, dp(16))
+            setLineSpacing(dp(3).toFloat(), 1f)
+        })
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        if (tally.trashedCount > 0) {
+            actions.addView(
+                ViewStyle.button(this, "Open quarantine", ViewStyle.Kind.NEUTRAL) {
+                    startActivity(Intent(this@DeckActivity, QuarantineActivity::class.java))
+                    summaryDialog?.dismiss()
+                },
+                weight(endMargin = 8)
+            )
+        }
+        actions.addView(
+            ViewStyle.button(this, "Back to X-ray", ViewStyle.Kind.PRIMARY) {
+                summaryDialog?.dismiss()
+            },
+            weight()
+        )
+        content.addView(actions)
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(ScrollView(this).apply { addView(content) })
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnDismissListener { finish() }
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.parseColor(ViewStyle.BACKGROUND)))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setDimAmount(0f)
+        }
+        summaryDialog = dialog
+        dialog.show()
+    }
+
+    private fun summaryLine(label: String, value: String): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        row.addView(TextView(this).apply {
+            text = label.uppercase(Locale.US)
+            textSize = 11f
+            letterSpacing = 0.08f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        row.addView(TextView(this).apply {
+            text = value
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            gravity = Gravity.END
+        })
+        return row
+    }
+
+    private fun count(n: Int, one: String, many: String = "${one}s"): String =
+        "$n " + if (n == 1) one else many
+
+    private fun retentionDays(): Long = Quarantine.RETENTION_MS / (24L * 60 * 60 * 1000)
 
     // ------------------------------------------------------------------ media
 
@@ -788,6 +998,20 @@ class DeckActivity : Activity() {
         return path.startsWith("$root/")
     }
 
+    /**
+     * Release builds always scan WhatsApp's real tree. Debug builds may be
+     * pointed at a test tree with [EXTRA_ROOT], so device checks never touch the
+     * user's media; the release build ignores the extra.
+     */
+    private fun resolveMediaRoot(): File {
+        val override = if (isDebuggable()) intent?.getStringExtra(EXTRA_ROOT) else null
+        return override?.let(::File)
+            ?: WhatsAppStorage.mediaRoot(Environment.getExternalStorageDirectory())
+    }
+
+    private fun isDebuggable(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
     private enum class Kind { IMAGE, VIDEO, AUDIO, OTHER }
 
     private fun kindOf(path: String): Kind {
@@ -879,6 +1103,7 @@ class DeckActivity : Activity() {
 
     private companion object {
         const val EXTRA_FOLDER = "folder"
+        const val EXTRA_ROOT = "root"
         const val MAX_ROTATION = 11f
         const val DRAG_COMMIT = 0.28f
         const val FLING_VELOCITY = 900f

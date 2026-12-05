@@ -1,0 +1,5 @@
+- Done now shows what the visit did: decided, kept, trashed and reclaimable.
+- Trashed files are purged automatically three days after trashing, at the next app start.
+- The duplicate badge only points at files you still keep, and never suggests deleting a received copy in favour of a sent one.
+- Restoring from Quarantine makes the file reviewable again.
+- New demo clip in the README.

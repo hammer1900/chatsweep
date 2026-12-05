@@ -14,3 +14,19 @@ and its UI (group by cluster, keep oldest/newest) is a different product from
 the day/folder shortcuts and the deck, not by clustering. If a future device
 turns out to be duplicate-heavy, this ADR is the thing to revisit, and upstream
 still has the code.
+
+## Amendment — the per-card badge stays
+
+"Removes both" describes the borrowed engine, not the product. 0.9.2 has a much
+narrower aid: `DuplicateIndex` records the SHA-256 of files the user kept, and
+the deck badges a candidate that matches one of them. It never scans the device,
+never groups, and never acts on its own; the comparison set is files the user
+already approved.
+
+What remains forbidden is the finder: clustering, similarity, a groups screen,
+"keep newest", or any bulk action. The badge is a decision aid, not a scan.
+
+The "day/folder shortcuts" consequence above is stale; those were removed in
+0.9.2. If duplicates turn out to matter, measure on the reference device first;
+until then the badge is the only duplicate surface.
+

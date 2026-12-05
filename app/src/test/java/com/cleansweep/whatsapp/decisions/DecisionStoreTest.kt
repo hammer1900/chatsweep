@@ -119,4 +119,30 @@ class DecisionStoreTest {
 
         assertEquals(0, s.size())
     }
+
+    @Test
+    fun `forgetting by path clears every version of one file`() {
+        val s = store()
+        val path = "/media/a.mp4"
+        s.recordTrash(DecisionStore.key(path, 100, 1_000), now = 1L)
+        s.recordKeep(DecisionStore.key(path, 100, 9_000), now = 1L)
+        s.recordTrash(DecisionStore.key("/media/b.mp4", 100, 1_000), now = 1L)
+
+        val forgotten = s.forgetByPath(path)
+
+        assertEquals(2, forgotten)
+        assertTrue(s.isPending(DecisionStore.key(path, 100, 1_000), now = 2L))
+        assertFalse(s.isPending(DecisionStore.key("/media/b.mp4", 100, 1_000), now = 2L))
+    }
+
+    @Test
+    fun `a path that prefixes another is not forgotten by accident`() {
+        val s = store()
+        s.recordTrash(DecisionStore.key("/a.mp4", 1, 1), now = 1L)
+        s.recordTrash(DecisionStore.key("/a.mp4.bak", 1, 1), now = 1L)
+
+        s.forgetByPath("/a.mp4")
+
+        assertFalse(s.isPending(DecisionStore.key("/a.mp4.bak", 1, 1), now = 2L))
+    }
 }
