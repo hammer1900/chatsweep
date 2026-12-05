@@ -73,6 +73,16 @@ a new patch; never re-tag, delete a tag, or edit a release.
 
 Durable decisions are in `docs/adr/`; domain language is in `GLOSSARY.md`.
 
+## Marketing assets
+
+`demo-media/` holds six licensed Pexels photos and two short clips, with
+sources, licence and rebuild instructions in `demo-media/CREDITS.md`. They are
+marketing-only, never shipped in the APK. Rebuild with
+`tools/fetch-demo-media.sh`.
+
+The stock is royalty-free, not public domain: do not imply that the people in
+the photos endorse ChatSweep.
+
 ## Channels
 
 | Channel | State |
@@ -93,6 +103,8 @@ Ranked roughly by value:
 2. Internationalisation: strings are still hardcoded in Kotlin.
 3. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
 4. Decide deliberately about Google Play, rather than drifting into it.
+5. Re-record the README clip with `demo-media/` stock; the current clip uses
+   generated gradients.
 
 ## Next
 

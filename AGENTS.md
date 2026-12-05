@@ -131,5 +131,6 @@ ADRs are in `docs/adr/`; domain language is in `GLOSSARY.md`.
 - Delete media without a confirmation, except the quarantine expiry: a trashed
   file becomes permanent after three days, announced in the UI. The red purge is
   the only irreversible action the user starts.
-- Publish screenshots containing real personal media. Store assets use
-  generated demo content only.
+- Publish screenshots containing real personal media. Store assets use generated
+  demo content or the licensed stock in `demo-media/`, with provenance in
+  `demo-media/CREDITS.md`. Never personal media.
