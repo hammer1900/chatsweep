@@ -98,16 +98,37 @@ Ranked roughly by value:
 
 ### 0.9.4 (agreed)
 
-1. Undo for keeps, with the prior decision restored and duplicate-index
+1. Duplicates first. At deck load, bucket the folder by size and SHA-256 the
+   buckets with two or more files, plus any file whose size matches a kept one.
+   Exact duplicates sort ahead of the rest within the New pile, oldest first, so
+   the extra copies are the ones proposed for trashing. Cache hashes by
+   path + size + modified time. No groups screen, no bulk action; ADR 0004 needs
+   an amendment that allows an exact-duplicate priority, not a finder.
+2. Undo for keeps, with the prior decision restored and duplicate-index
    entries revoked by path.
-2. Quarantine thumbnails and an Open action. Open hands the file to the user's
+3. Quarantine thumbnails and an Open action. Open hands the file to the user's
    chosen app, which covers documents; there is no in-app document viewer.
    Virtualise the list before adding thumbnails.
-3. Measure how long the deck takes to open before adding a scan cache. If it is
+4. Measure how long the deck takes to open before adding a scan cache. If it is
    fast, fix the two real bugs instead: the X-ray does not refresh on return,
    and the deck never checks All Files Access.
-4. Regenerate the store screenshots on a debug demo root, then prepare the next
+5. Regenerate the store screenshots on a debug demo root, then prepare the next
    Orion submission. Do not edit the pending issue #4035.
+
+### Duplicates, the two kinds
+
+- **Within WhatsApp**: exact byte-identical copies, found by size bucket plus
+  SHA-256. Detected before review, surfaced first, named on the card, trashed
+  one at a time. This is the 0.9.4 item above.
+- **WhatsApp against local storage**: a MediaStore query outside the WhatsApp
+  tree, size prefilter, then SHA-256. Shown on the card as "Identical copy:
+  <path>" — a hint, never an automatic trash. When there is no local copy,
+  offer Save to phone, then the user can trash the WhatsApp one. Exact bytes
+  only; re-encoded sends will not match. Approximate/perceptual matching is a
+  separate ADR.
+
+Both are exact-hash claims. A shared size is only a candidate filter and is
+never shown as a duplicate on its own.
 
 ### After 0.9.4
 
