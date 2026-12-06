@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-05. This is the public resumption point; private
+Last verified 2026-12-06. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -10,8 +10,8 @@ lets you review media one file at a time in two piles (New / Revisit) where a
 keep is a 90-day lease, and moves trashed files into a quarantine that can be
 undone for three days before an automatic purge.
 
-0.9.3, GPL-3.0-or-later, one permission (`MANAGE_EXTERNAL_STORAGE`), no network
-access.
+0.9.3, GPL-3.0-or-later, one user-facing permission (All Files Access), no
+network access. Media3 merges two normal permissions; no `INTERNET`.
 
 ## Release
 
@@ -31,6 +31,16 @@ the demo harness used for device checks.
 The package name and internal namespace still say `cleansweep` on purpose: 0.9.x
 already shipped under them, and changing the application id would orphan
 installs. Display name, README and store listings say ChatSweep.
+
+## Where we are
+
+Origin `main` is at `e1a6f93`: roadmap, duplicates-first plan, demo media.
+Two local commits are deliberately not pushed — the security audit
+(`docs/security.md`) and the recents-privacy decision — because 0.9.3 is live and
+the audit names open findings. Publish them with 0.9.4.
+
+The 0.9.4 security patch has not been started. `docs/security.md` is the work
+list; its finding numbers are stable. Do not push the audit alone.
 
 ## Build
 
@@ -114,7 +124,27 @@ Ranked roughly by value:
 
 ## Next
 
-### 0.9.4 (agreed)
+### 0.9.4 — security patch (next, not started)
+
+From `docs/security.md`, roughly 8–10 hours:
+
+1. Restore never overwrites: use a unique sibling name or refuse, and only
+   delete a destination this call created.
+2. Escape the TSV stores; write the journal before moving or roll the move back;
+   recover `.part` files instead of hiding them.
+3. One `DecisionStore` per process, or reload before saving.
+4. Prepare media only on tap; guard the ID3 size; move to Media3 1.12 when it is
+   stable (1.9.2 is current).
+5. Exclude the `external` domain from backup and device transfer; unexport
+   `QuarantineActivity`; remove or scope the FileProvider.
+6. Error states for I/O and missing external storage; run the debug self-test
+   against a temporary quarantine; canonical-path and symlink hardening.
+7. Hide the recents snapshot on Android 13+ with
+   `setRecentsScreenshotEnabled(false)`. No `FLAG_SECURE`.
+
+Then bump to 0.9.4, release, and push `docs/security.md` with it.
+
+### 0.9.5 — features (after the patch)
 
 1. Duplicates first. At deck load, bucket the folder by size and SHA-256 the
    buckets with two or more files, plus any file whose size matches a kept one.
@@ -137,7 +167,7 @@ Ranked roughly by value:
 
 - **Within WhatsApp**: exact byte-identical copies, found by size bucket plus
   SHA-256. Detected before review, surfaced first, named on the card, trashed
-  one at a time. This is the 0.9.4 item above.
+  one at a time. This is the 0.9.5 item above.
 - **WhatsApp against local storage**: a MediaStore query outside the WhatsApp
   tree, size prefilter, then SHA-256. Shown on the card as "Identical copy:
   <path>" — a hint, never an automatic trash. When there is no local copy,
@@ -148,7 +178,7 @@ Ranked roughly by value:
 Both are exact-hash claims. A shared size is only a candidate filter and is
 never shown as a duplicate on its own.
 
-### After 0.9.4
+### After the features release
 
 1. Save to phone: copy a WhatsApp file into the gallery and index it, so the
    WhatsApp copy can be trashed safely. Works without any matching.
