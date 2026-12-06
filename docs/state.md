@@ -83,6 +83,12 @@ marketing-only, never shipped in the APK. Rebuild with
 The stock is royalty-free, not public domain: do not imply that the people in
 the photos endorse ChatSweep.
 
+## Security
+
+The current audit and its open findings are in [`docs/security.md`](security.md).
+Read it before adding a new exported component, a file format, or a quarantine
+action.
+
 ## Channels
 
 | Channel | State |
