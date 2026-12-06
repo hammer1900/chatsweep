@@ -89,9 +89,12 @@ Severity is the reconciled judgement of both audits.
 13. Video frames are decoded at full size, the bitmap cache is count-based, and
     decode threads are unbounded. Scale frames, cache by bytes, and bound the
     executor.
-14. No `FLAG_SECURE`: private media appears in the recents snapshot and can be
-    screen-recorded. This is a product decision (it also blocks user
-    screenshots and promo recording).
+14. **Recents snapshot shows the last private media. Decision 2026-12-06:** do
+    not use `FLAG_SECURE`; it would block user screenshots and the promo
+    recording. On Android 13+ call `setRecentsScreenshotEnabled(false)` so the
+    app switcher shows a blank card while screenshots and recording keep
+    working. Android 11–12 keep the recents preview, because no equivalent API
+    exists; screen recording of an open deck remains an accepted risk.
 15. Decisions and hashes are never pruned; uninstall or clear-data destroys the
     quarantine without a warning; "delete for good" is an unlink, not a secure
     erase. Fix the copy and prune on purge/restore/clear.
