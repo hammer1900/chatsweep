@@ -104,7 +104,7 @@ class QuarantineActivity : Activity() {
             setPadding(0, dp(12), 0, 0)
         }
 
-        if (isDebuggable()) {
+        if (isDebuggable() && !intent.getBooleanExtra(EXTRA_DEMO, false)) {
             root.addView(ViewStyle.button(this, "Self-test (own files only)", ViewStyle.Kind.NEUTRAL) {
                 selfTest()
             }, block())
@@ -274,5 +274,6 @@ class QuarantineActivity : Activity() {
     private companion object {
         /** Single source of truth lives in [Quarantine.RETENTION_MS]. */
         val RETENTION_DAYS: Long = Quarantine.RETENTION_MS / (24L * 60 * 60 * 1000)
+        const val EXTRA_DEMO = "demo"
     }
 }

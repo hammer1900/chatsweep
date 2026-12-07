@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -70,8 +71,7 @@ import java.util.Locale
  */
 class XrayActivity : ComponentActivity() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onCreate(savedInstanceState: Bundle?) {        super.onCreate(savedInstanceState)
         val crashDir = File(filesDir, "no_backup")
         val prefs = getSharedPreferences("diagnostics", MODE_PRIVATE)
         val seen = prefs.getLong("seen_crash", 0L)
@@ -80,6 +80,7 @@ class XrayActivity : ComponentActivity() {
         } else {
             null
         }
+        val mediaRoot = resolveMediaRoot()
         setContent {
             ChatSweepTheme {
                 Surface(
@@ -87,6 +88,7 @@ class XrayActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     XrayScreen(
+                        mediaRoot = mediaRoot,
                         onOpenSettings = {
                             startActivity(
                                 Intent(
@@ -105,10 +107,28 @@ class XrayActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * Release builds always scan WhatsApp's tree. Debug builds may be pointed at
+     * a demo tree with [EXTRA_ROOT], so store screenshots never show real data.
+     */
+    private fun resolveMediaRoot(): File {
+        val override = if (isDebuggable()) intent?.getStringExtra(EXTRA_ROOT) else null
+        return override?.let(::File)
+            ?: WhatsAppStorage.mediaRoot(Environment.getExternalStorageDirectory())
+    }
+
+    private fun isDebuggable(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    private companion object {
+        const val EXTRA_ROOT = "root"
+    }
 }
 
 @Composable
 private fun XrayScreen(
+    mediaRoot: File,
     onOpenSettings: () -> Unit,
     crash: CrashReport?,
     onCrashHandled: (Long) -> Unit
@@ -131,9 +151,7 @@ private fun XrayScreen(
         }
         scanning = true
         totals = withContext(Dispatchers.IO) {
-            WhatsAppScanner(
-                WhatsAppStorage.mediaRoot(Environment.getExternalStorageDirectory())
-            ).scanAll()
+            WhatsAppScanner(mediaRoot).scanAll()
         }
         scanning = false
     }
@@ -297,10 +315,7 @@ private fun XrayScreen(
                     scope.launch {
                         withContext(Dispatchers.IO) {
                             CacheCleaner.clear(
-                                File(
-                                    WhatsAppStorage.mediaRoot(Environment.getExternalStorageDirectory()),
-                                    target.folder.dirName
-                                )
+                                File(mediaRoot, target.folder.dirName)
                             )
                         }
                         clearing = null

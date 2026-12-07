@@ -99,6 +99,9 @@ the photos endorse ChatSweep.
 legacy square/round mipmaps and the 512 px store icon from that source. The
 shipped mark is a mint tile (`#9BE3B8`) with the glyph in `#0F1113`.
 
+The five store screenshots and the README clip are captured from `demo-media/`
+on the debug demo root, so they contain no real media or storage numbers.
+
 ## Security
 
 The current audit and its open findings are in [`docs/security.md`](security.md).
@@ -155,10 +158,10 @@ Ranked roughly by value:
 4. Feedback and a local crash note: mailto draft plus Copy behind one preview,
    diagnostics with no filenames or paths, class-only crash trace, deleted after
    one prompt.
-5. Regenerate the store screenshots on a debug demo root. The Orion listing
-   serves them from `main/docs/images/`, so this is live-facing; then prepare the
-   next submission to fix the listing text (it still says "one permission" and
-   does not mention the three-day window). Do not edit the closed issue #4035.
+5. Push the regenerated screenshots and README clip, both captured from
+   `demo-media/` on the debug demo root. Then prepare the next submission to
+   fix the listing text (it still says "one permission" and does not mention the
+   three-day window). Do not edit the closed issue #4035.
 
 ### Duplicates, the two kinds
 

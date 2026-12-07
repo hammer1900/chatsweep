@@ -11,5 +11,9 @@
             android:name="com.cleansweep.whatsapp.deck.DeckActivity"
             android:exported="true"
             tools:replace="android:exported" />
+        <activity
+            android:name="com.cleansweep.whatsapp.quarantine.QuarantineActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
     </application>
 </manifest>
