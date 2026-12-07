@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-06. This is the public resumption point; private
+Last verified 2026-12-07. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -33,11 +33,18 @@ installs. Display name, README and store listings say ChatSweep.
 ## Where we are
 
 0.9.5 is released: new icon, feedback draft, local crash note, and the audit
-from 0.9.4. The store screenshots and README clip are pushed to `main` and the
-Orion listing refreshes from them.
+from 0.9.4. The store screenshots and README clip are pushed to `main`, though
+the Orion listing may still serve cached copies of the old screenshots.
 
-Next is 0.9.6: duplicates first, quarantine thumbnails and Open, the scan
-measurement, then the listing-text update via the client's App Update Request.
+On 2026-12-07 we reviewed Claude's redesign and the screens it generated. The
+review recommends the direction; the mockups are not a build spec. The working
+plan is 0.9.6 appearance-and-copy, with duplicates-first in 0.9.7. The review,
+the things not to copy, and the two open decisions are in
+[`docs/design/2026-12-review.md`](design/2026-12-review.md).
+
+The app's core loop works: scan, deck, quarantine, expiry, restore, undo,
+feedback. What remains is presentation, three known robustness gaps, and the
+duplicate ordering.
 
 ## Build
 
@@ -80,6 +87,7 @@ a new patch; never re-tag, delete a tag, or edit a release.
 - `ui/` — palette and view styling.
 
 Durable decisions are in `docs/adr/`; domain language is in `GLOSSARY.md`.
+Design reviews and mockups are in `docs/design/`.
 
 ## Marketing assets
 
@@ -114,13 +122,19 @@ action.
 | F-Droid | application due after 2027-03-03 |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
 
-Orion serves the five screenshots from `main/docs/images/`, so replacing those
-files updates the live listing without any request. Other metadata — description,
-size, fields — is changed from the Orion Store client: open ChatSweep's app
-detail, use the three-dot menu, and choose **App Update Request**. That files a
-pre-filled issue with an automation payload; the maintainer applies `approved`
-and runs the workflow. Do not open a manual "App Update" issue or a second
-submission.
+Orion serves the five screenshots from `main/docs/images/`. Replacing those
+files is supposed to update the live listing without a request, but after the
+0.9.5 replacement the store still served the old images, even after the client's
+data was cleared, so a cache keyed by the unchanged URLs is suspected. The plan
+is to re-file the image URLs with a `?v=2` query in a separate App Update
+Request. Other metadata — description, size, fields — is changed from the Orion
+Store client: open ChatSweep's app detail, use the three-dot menu, and choose
+**App Update Request**. That files a pre-filled issue with an automation
+payload; the maintainer applies `approved` and runs the workflow. Do not open a
+manual "App Update" issue or a second submission.
+
+Description request #4203 is open (filed 2026-12-07) and has no `approved` label
+yet. One field per request, and roughly three hours between requests.
 
 Orion mechanics and the submission JSON template live in `../store-submission.md`.
 
@@ -130,15 +144,37 @@ Ranked roughly by value:
 
 1. An "Other" row in the X-ray when the known folders do not add up to the
    directory total.
-2. Internationalisation: strings are still hardcoded in Kotlin.
-3. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
-4. Decide deliberately about Google Play, rather than drifting into it.
-5. Re-record the README clip with `demo-media/` stock; the current clip uses
-   generated gradients.
+2. Two small functional bugs: the X-ray does not refresh on return from the
+   deck, and the deck does not check All Files Access before showing an empty
+   list. Neither is cosmetic; fix before 0.9.7.
+3. Internationalisation: strings are still hardcoded in Kotlin.
+4. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
+5. Decide deliberately about Google Play, rather than drifting into it.
 
 ## Next
 
-### 0.9.6 — features (next)
+### 0.9.6 — appearance and copy (next)
+
+Not started. It needs a build brief and the two grills required before a
+non-trivial change, and the two decisions in the review closed first: restore
+semantics and cache clear.
+
+1. Tokens: `#FF8A80` for the danger outline (the label already uses it), stop
+   using `#6F7975` for text (4.2:1), keep the neutral outline.
+2. First run / "How it works": keep, trash, three days, privacy line. Shown
+   once, reachable from Settings.
+3. Deck: size as the focal point, caption under the print, 4 dp position bar,
+   2:1:2 dock, reclaimable-only footer, no permanent gesture hint.
+4. Session summary: one hero reclaimable number, a bytes bar that does not mix
+   kept bytes into reclaimable, receipt rows.
+5. Quarantine: rows first with days left, purge docked and labelled with the
+   deletion, restore returns to New. Thumbnails wait for 0.9.7.
+6. Plurals ("1 file"), TalkBack labels on cards and rows, insets, and one shared
+   block for loading/empty/error/permission/not-found.
+7. Keep the cache clear in the expanded folder with its confirm. No red
+   "Delete for good" buttons on the X-ray rows.
+
+### 0.9.7 — features
 
 1. Duplicates first. At deck load, bucket the folder by size and SHA-256 the
    buckets with two or more files, plus any file whose size matches a kept one.
@@ -149,18 +185,16 @@ Ranked roughly by value:
 2. Quarantine thumbnails and an Open action. Open hands the file to the user's
    chosen app, which covers documents; there is no in-app document viewer.
    Virtualise the list before adding thumbnails.
-3. Measure how long the deck takes to open before adding a scan cache. If it is
-   fast, fix the two real bugs instead: the X-ray does not refresh on return,
-   and the deck never checks All Files Access.
-4. Update the Orion listing text via the client's App Update Request: "one
-   user-facing permission", the three-day window, the feedback channel. Do not
-   edit the closed issue #4035.
+3. Per-section Review, if wanted: the deck currently takes a media folder, not a
+   section, so this needs a queue filter, its own counts and its own Done state.
+4. Measure how long the deck takes to open before adding a scan cache. If it is
+   fast, fix the two known bugs instead (see Open work).
 
 ### Duplicates, the two kinds
 
 - **Within WhatsApp**: exact byte-identical copies, found by size bucket plus
   SHA-256. Detected before review, surfaced first, named on the card, trashed
-  one at a time. This is the 0.9.5 item above.
+  one at a time. This is the 0.9.7 item above.
 - **WhatsApp against local storage**: a MediaStore query outside the WhatsApp
   tree, size prefilter, then SHA-256. Shown on the card as "Identical copy:
   <path>" — a hint, never an automatic trash. When there is no local copy,
