@@ -71,6 +71,14 @@ import java.util.Locale
  */
 class XrayActivity : ComponentActivity() {
 
+    /** Bumped on every resume so the screen can re-read the All Files Access grant. */
+    private var permissionEpoch by mutableStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        permissionEpoch++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {        super.onCreate(savedInstanceState)
         val crashDir = File(filesDir, "no_backup")
         val prefs = getSharedPreferences("diagnostics", MODE_PRIVATE)
@@ -89,6 +97,7 @@ class XrayActivity : ComponentActivity() {
                 ) {
                     XrayScreen(
                         mediaRoot = mediaRoot,
+                        permissionEpoch = permissionEpoch,
                         onOpenSettings = {
                             startActivity(
                                 Intent(
@@ -129,6 +138,7 @@ class XrayActivity : ComponentActivity() {
 @Composable
 private fun XrayScreen(
     mediaRoot: File,
+    permissionEpoch: Int,
     onOpenSettings: () -> Unit,
     crash: CrashReport?,
     onCrashHandled: (Long) -> Unit
@@ -143,6 +153,13 @@ private fun XrayScreen(
     var clearing by remember { mutableStateOf<MediaFolder?>(null) }
     var report by remember { mutableStateOf(crash) }
     val scope = rememberCoroutineScope()
+
+    // Coming back from system Settings must re-read the grant; otherwise the
+    // screen keeps showing the stale state until the user taps "re-check".
+    LaunchedEffect(permissionEpoch) {
+        val now = Environment.isExternalStorageManager()
+        if (now != granted) granted = now
+    }
 
     LaunchedEffect(granted, refresh) {
         if (!granted) {

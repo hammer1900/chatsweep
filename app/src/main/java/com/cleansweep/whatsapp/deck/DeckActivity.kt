@@ -9,11 +9,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -141,6 +143,8 @@ class DeckActivity : Activity() {
     private var summaryDialog: Dialog? = null
     private var duplicateTrashPending = false
     private var loading = true
+    /** True when All Files Access is off, so the deck waits instead of claiming "caught up". */
+    private var noAccess = false
     private var undoing = false
 
     private var tracking = false
@@ -371,7 +375,7 @@ class DeckActivity : Activity() {
         val onCard = ev.y >= card.top && ev.y <= card.bottom
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                tracking = !undoing && onCard && !animating &&
+                tracking = !noAccess && !undoing && onCard && !animating &&
                     currentIndex() < currentList().size
                 if (tracking) {
                     downX = ev.x
@@ -417,7 +421,7 @@ class DeckActivity : Activity() {
     }
 
     private fun animateOut(direction: Int) {
-        if (animating || undoing || currentIndex() >= currentList().size) return
+        if (noAccess || animating || undoing || currentIndex() >= currentList().size) return
         animating = true
         val width = card.width.coerceAtLeast(1)
 
@@ -489,6 +493,15 @@ class DeckActivity : Activity() {
     }
 
     private fun loadQueues() {
+        if (!Environment.isExternalStorageManager()) {
+            runOnUiThread {
+                noAccess = true
+                loading = false
+                showNoAccess()
+            }
+            return
+        }
+        noAccess = false
         val all = WhatsAppScanner(mediaRoot).files(folder)
         val now = System.currentTimeMillis()
         val fresh = ArrayList<MediaFile>()
@@ -587,6 +600,44 @@ class DeckActivity : Activity() {
         }
         updateTabs()
         updateFooter()
+    }
+
+    /**
+     * All Files Access can be revoked while this screen is in the back stack.
+     * Without the grant the scanner returns nothing, so the deck must say why
+     * instead of showing the "caught up" state, which reads as a broken app.
+     */
+    private fun showNoAccess() {
+        clearPlayer()
+        resetCard()
+        header.text = "All Files Access is off"
+        duplicateHint.visibility = View.GONE
+        poster.setImageDrawable(null)
+        poster.visibility = View.VISIBLE
+        placeholder.text = "All Files Access is required to read WhatsApp media.\n" +
+            "Grant it, then come back."
+        placeholder.visibility = View.VISIBLE
+        emptyButton.text = "Open settings"
+        emptyButton.visibility = View.VISIBLE
+        emptyButton.setOnClickListener { openAllFilesSettings() }
+        newFiles = emptyList()
+        revisitFiles = emptyList()
+        newIndex = 0
+        revisitIndex = 0
+        updateTabs()
+        updateFooter()
+    }
+
+    private fun openAllFilesSettings() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:$packageName")
+        )
+        runCatching { startActivity(intent) }.onFailure {
+            runCatching {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        }
     }
 
     private fun updateTabs() {
@@ -1120,6 +1171,24 @@ class DeckActivity : Activity() {
     override fun onResume() {
         super.onResume()
         ticker.post(progressTick)
+
+        // The X-ray gates a cold start, but the grant can be revoked while this
+        // screen is in the back stack. Re-check on return so the deck never
+        // treats "unreadable" as "empty".
+        val granted = Environment.isExternalStorageManager()
+        when {
+            !granted && !noAccess -> {
+                noAccess = true
+                loading = false
+                showNoAccess()
+            }
+            granted && noAccess -> {
+                noAccess = false
+                loading = true
+                header.text = "Scanning ${folder.label}…"
+                thread { loadQueues() }
+            }
+        }
     }
 
     override fun onPause() {
@@ -1150,9 +1219,9 @@ class DeckActivity : Activity() {
             is HistoryEntry.Trashed -> "Undo trash"
             null -> "Undo"
         }
-        undoButton.isEnabled = !animating && !undoing && history.isNotEmpty()
-        trashButton.isEnabled = !undoing
-        keepButton.isEnabled = !undoing
+        undoButton.isEnabled = !noAccess && !animating && !undoing && history.isNotEmpty()
+        trashButton.isEnabled = !noAccess && !undoing
+        keepButton.isEnabled = !noAccess && !undoing
         doneButton.isEnabled = !loading && !undoing
     }
 
