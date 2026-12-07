@@ -39,8 +39,9 @@ public together. `docs/security.md` is the work list; finding 4 is partial and
 finding 15 remains open.
 
 Next is 0.9.5: duplicates first, quarantine thumbnails and Open, the scan
-measurement, then fresh store assets from `demo-media/`. Feedback and the local
-crash note are implemented in the working tree (ADR 0007) and ship with it.
+measurement. Feedback and the local crash note are implemented in the working
+tree (ADR 0007). The new icon, screenshots and README clip are pushed to `main`;
+the live listing refreshes from those raw files, but the APK is still 0.9.4.
 
 ## Build
 
