@@ -33,8 +33,10 @@ installs. Display name, README and store listings say ChatSweep.
 ## Where we are
 
 0.9.5 is released: new icon, feedback draft, local crash note, and the audit
-from 0.9.4. The store screenshots and README clip are pushed to `main`, though
-the Orion listing may still serve cached copies of the old screenshots.
+from 0.9.4. The store screenshots and README clip are pushed to `main`. The
+description update was applied on 2026-12-07; the screenshot update is still to
+be filed through the store client, because the listing keeps serving the cached
+images.
 
 On 2026-12-07 we reviewed Claude's redesign and the screens it generated. The
 review recommends the direction; the mockups are not a build spec. The working
@@ -133,8 +135,11 @@ Store client: open ChatSweep's app detail, use the three-dot menu, and choose
 payload; the maintainer applies `approved` and runs the workflow. Do not open a
 manual "App Update" issue or a second submission.
 
-Description request #4203 is open (filed 2026-12-07) and has no `approved` label
-yet. One field per request, and roughly three hours between requests.
+Description request #4203 was applied on 2026-12-07 and is closed; `apps.json`
+now carries the 0.9.5 text. The screenshot update is not filed yet: the five
+URLs need a `?v=2` query so the store stops serving the cached images. File it
+through the client when the phone is back. One field per request, and roughly
+three hours between requests.
 
 Orion mechanics and the submission JSON template live in `../store-submission.md`.
 
