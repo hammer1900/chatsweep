@@ -144,9 +144,15 @@ Ranked roughly by value:
 
 1. An "Other" row in the X-ray when the known folders do not add up to the
    directory total.
-2. Two small functional bugs: the X-ray does not refresh on return from the
-   deck, and the deck does not check All Files Access before showing an empty
-   list. Neither is cosmetic; fix before 0.9.7.
+2. All Files Access is gated on the X-ray, the launcher screen: a launch without
+   it shows "All Files Access is required to read Android/media", not an empty
+   X-ray. Two edges remain, and neither is a launch blocker. The X-ray re-checks
+   only on composition, not on resume, so after granting in system Settings the
+   user must tap "I granted it, re-check". The deck, which is unexported and only
+   reachable from the X-ray, never re-checks: if the grant is revoked while the
+   deck is open, it can keep a stale queue, show a false "caught up", and refuse
+   a trash with "Could not move…" instead of explaining why. Small fix, worth
+   doing in 0.9.6.
 3. Internationalisation: strings are still hardcoded in Kotlin.
 4. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
 5. Decide deliberately about Google Play, rather than drifting into it.
