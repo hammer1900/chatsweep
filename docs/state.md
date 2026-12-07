@@ -108,8 +108,12 @@ action.
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
 
 Orion serves the five screenshots from `main/docs/images/`, so replacing those
-files updates the live listing without a new submission. The listing text is
-fixed in Orion's `apps.json` and needs a new submission to change.
+files updates the live listing without any request. Other metadata — description,
+size, fields — is changed from the Orion Store client: open ChatSweep's app
+detail, use the three-dot menu, and choose **App Update Request**. That files a
+pre-filled issue with an automation payload; the maintainer applies `approved`
+and runs the workflow. Do not open a manual "App Update" issue or a second
+submission.
 
 Orion mechanics and the submission JSON template live in `../store-submission.md`.
 

@@ -86,7 +86,9 @@ reference only; do not merge its tree back.
 
 - **GitHub releases:** live, 0.9.4.
 - **Orion:** live since 2026-12-06, issue #4035 closed. `releaseKeyword` is
-  `"apk"`. Process and JSON template: `../store-submission.md`.
+  `"apk"`. Metadata updates use the client's App Update Request (app detail →
+  three dots), not a new submission. Process and JSON template:
+  `../store-submission.md`.
 - **F-Droid:** application due after 2027-03-03 (three-month activity clock
   started 2026-12-03).
 - **Google Play:** not attempted. Needs a `MANAGE_EXTERNAL_STORAGE` declaration.
