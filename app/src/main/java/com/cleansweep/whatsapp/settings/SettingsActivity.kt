@@ -1,20 +1,28 @@
 package com.cleansweep.whatsapp.settings
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.decisions.Verdict
+import com.cleansweep.whatsapp.diagnostics.AppInfo
+import com.cleansweep.whatsapp.diagnostics.Feedback
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
- * One screen, two buttons' worth of control: see how many decisions the app is
- * holding, and forget them.
+ * Decisions and feedback: see how many decisions the app is holding, forget
+ * them, and send a diagnostics draft.
  *
  * Forgetting decisions touches no files. Trashed files stay in quarantine until
  * purged, and kept files were never moved in the first place.
@@ -25,6 +33,7 @@ class SettingsActivity : Activity() {
     private lateinit var duplicates: DuplicateIndex
     private lateinit var stats: TextView
     private lateinit var notice: TextView
+    private lateinit var feedbackButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +74,18 @@ class SettingsActivity : Activity() {
             confirmForget()
         }, block())
 
+        feedbackButton = ViewStyle.button(this, "Send feedback", ViewStyle.Kind.NEUTRAL) {
+            prepareFeedback()
+        }
+        root.addView(feedbackButton, block())
+        root.addView(TextView(this).apply {
+            text = "Builds a draft for ${Feedback.ADDRESS}. Nothing is sent until " +
+                "you press send in your mail app. ChatSweep has no internet permission."
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(4), 0, dp(16))
+        })
+
         notice = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.PRIMARY))
@@ -74,7 +95,8 @@ class SettingsActivity : Activity() {
         root.addView(notice)
 
         root.addView(TextView(this).apply {
-            text = "ChatSweep ${versionName()} · GPL-3.0 · no network, no analytics"
+            val (name, _) = AppInfo.version(this@SettingsActivity)
+            text = "ChatSweep $name · GPL-3.0 · no network, no analytics"
             textSize = 11f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
         })
@@ -119,9 +141,61 @@ class SettingsActivity : Activity() {
             .show()
     }
 
-    private fun versionName(): String = runCatching {
-        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
-    }.getOrDefault("?")
+    private fun prepareFeedback() {
+        feedbackButton.isEnabled = false
+        feedbackButton.text = "Preparing…"
+        thread {
+            val report = runCatching { Feedback.report(this) }
+                .getOrElse { "Could not build diagnostics." }
+            runOnUiThread {
+                feedbackButton.isEnabled = true
+                feedbackButton.text = "Send feedback"
+                showPreview(report)
+            }
+        }
+    }
+
+    private fun showPreview(report: String) {
+        val body = TextView(this).apply {
+            text = report
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val (name, _) = AppInfo.version(this)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Send feedback?")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton("Send by email", null)
+            .setNeutralButton("Copy", null)
+            .setNegativeButton("Close", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val launched = runCatching {
+                    startActivity(Feedback.mailIntent("ChatSweep $name feedback", report))
+                }.isSuccess
+                if (launched) {
+                    dialog.dismiss()
+                } else {
+                    notice.text = "No email app found. Use Copy instead."
+                    notice.visibility = TextView.VISIBLE
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val clipboard = getSystemService(ClipboardManager::class.java)
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("ChatSweep diagnostics", report)
+                )
+                notice.text = "Diagnostics copied."
+                notice.visibility = TextView.VISIBLE
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
 
     private fun block() = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,

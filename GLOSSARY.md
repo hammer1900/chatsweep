@@ -88,6 +88,16 @@ _Avoid_: swipe, vote, mark, status
 Clearing every Decision so the deck shows all files again.
 _Avoid_: clear cache, start over
 
+**Diagnostics**:
+The device and folder-count block shown before feedback is sent. It never
+contains filenames, paths, media or per-chat data.
+_Avoid_: logs, telemetry, report
+
+**Crash note**:
+One local record of the last uncaught crash: class names and stack frames only,
+kept in the app's no-backup storage, offered once, then deleted.
+_Avoid_: crash report, error log, bug report
+
 **Bulk brake**:
 The shortcuts that act on a whole day or a whole folder instead of a single
 file. Removed in 0.9.2; the deck is the only way to decide.

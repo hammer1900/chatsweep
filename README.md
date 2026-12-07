@@ -43,6 +43,15 @@ the Revisit pile, oldest first, so the archive stays honest without nagging you.
   behind scoped storage. No root, no lie.
 - Delete anything without a deliberate action. The red purge is the only
   irreversible action you start; a trashed file ages out after three days.
+- Send files or diagnostics anywhere on its own. It has no internet permission;
+  feedback is a draft your mail app sends only when you press send.
+
+## Feedback
+
+Use **Settings → Send feedback** in the app, or write to
+[ali84908@gmail.com](mailto:ali84908@gmail.com). The draft is prefilled with app
+version, Android version, device model and folder counts — no filenames, paths
+or media. You see and edit it before sending.
 - Touch `Android/data`.
 
 ## Building
@@ -52,7 +61,7 @@ Needs JDK 17+ and an Android SDK with platform 36.
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 ./gradlew assembleDebug      # chatsweep-v0.9.4-debug.apk
-./gradlew testDebugUnitTest  # 39 unit tests
+./gradlew testDebugUnitTest  # 65 unit tests
 ```
 
 A release build also needs signing material, which is deliberately not in this

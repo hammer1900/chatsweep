@@ -1,9 +1,14 @@
 package com.cleansweep.whatsapp
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.PersistableBundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,6 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cleansweep.whatsapp.deck.DeckActivity
+import com.cleansweep.whatsapp.diagnostics.CrashNote
+import com.cleansweep.whatsapp.diagnostics.CrashReport
+import com.cleansweep.whatsapp.diagnostics.Feedback
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.settings.SettingsActivity
 import com.cleansweep.whatsapp.ui.ChatSweepTheme
@@ -64,6 +72,14 @@ class XrayActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashDir = File(filesDir, "no_backup")
+        val prefs = getSharedPreferences("diagnostics", MODE_PRIVATE)
+        val seen = prefs.getLong("seen_crash", 0L)
+        val crash = if (savedInstanceState == null) {
+            CrashNote.read(crashDir)?.takeIf { it.timestamp > seen }
+        } else {
+            null
+        }
         setContent {
             ChatSweepTheme {
                 Surface(
@@ -78,6 +94,11 @@ class XrayActivity : ComponentActivity() {
                                     Uri.parse("package:$packageName")
                                 )
                             )
+                        },
+                        crash = crash,
+                        onCrashHandled = { timestamp ->
+                            CrashNote.clear(crashDir)
+                            prefs.edit().putLong("seen_crash", timestamp).apply()
                         }
                     )
                 }
@@ -87,7 +108,11 @@ class XrayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun XrayScreen(onOpenSettings: () -> Unit) {
+private fun XrayScreen(
+    onOpenSettings: () -> Unit,
+    crash: CrashReport?,
+    onCrashHandled: (Long) -> Unit
+) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(Environment.isExternalStorageManager()) }
     var totals by remember { mutableStateOf<List<FolderTotal>?>(null) }
@@ -96,6 +121,7 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
     var scanning by remember { mutableStateOf(false) }
     var pendingClear by remember { mutableStateOf<FolderTotal?>(null) }
     var clearing by remember { mutableStateOf<MediaFolder?>(null) }
+    var report by remember { mutableStateOf(crash) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(granted, refresh) {
@@ -124,6 +150,13 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        report?.let { current ->
+            Spacer(Modifier.height(14.dp))
+            CrashBanner(current) {
+                onCrashHandled(current.timestamp)
+                report = null
+            }
+        }
         Spacer(Modifier.height(18.dp))
 
         if (!granted) {
@@ -186,22 +219,22 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .padding(end = 20.dp)
                     .clickable {
                         context.startActivity(Intent(context, SettingsActivity::class.java))
                     }
+                    .padding(end = 20.dp, top = 16.dp, bottom = 16.dp)
             )
             Text(
                 "quarantine",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .padding(end = 20.dp)
                     .clickable {
                         context.startActivity(
                             Intent(context, QuarantineActivity::class.java)
                         )
                     }
+                    .padding(end = 20.dp, top = 16.dp, bottom = 16.dp)
             )
             Text(
                 if (scanning) "scanning…" else "rescan",
@@ -211,7 +244,9 @@ private fun XrayScreen(onOpenSettings: () -> Unit) {
                 } else {
                     MaterialTheme.colorScheme.primary
                 },
-                modifier = Modifier.clickable(enabled = !scanning) { refresh++ }
+                modifier = Modifier
+                    .clickable(enabled = !scanning) { refresh++ }
+                    .padding(top = 16.dp, bottom = 16.dp)
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -376,4 +411,56 @@ private fun sizeText(bytes: Long): String = when {
     bytes >= 1L shl 20 -> String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
     bytes >= 1L shl 10 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
     else -> "$bytes B"
+}
+
+@Composable
+private fun CrashBanner(report: CrashReport, onDone: () -> Unit) {
+    val context = LocalContext.current
+    var failed by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .padding(14.dp)
+    ) {
+        Text("ChatSweep closed unexpectedly last time.", fontWeight = FontWeight.Bold)
+        Text(
+            "The note has class names and stack frames only — no filenames or media.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Row(Modifier.padding(top = 4.dp)) {
+            TextButton(onClick = {
+                val launched = runCatching {
+                    context.startActivity(
+                        Feedback.mailIntent("ChatSweep crash report", report.text)
+                    )
+                }.isSuccess
+                if (launched) onDone() else failed = true
+            }) { Text("Send details") }
+
+            TextButton(onClick = {
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                val clip = ClipData.newPlainText("ChatSweep crash report", report.text)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    clip.description.extras = PersistableBundle().apply {
+                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                    }
+                }
+                clipboard.setPrimaryClip(clip)
+                onDone()
+            }) { Text("Copy") }
+
+            TextButton(onClick = onDone) { Text("Dismiss") }
+        }
+        if (failed) {
+            Text(
+                "No email app found. Use Copy.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
 }

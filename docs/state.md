@@ -39,7 +39,8 @@ public together. `docs/security.md` is the work list; finding 4 is partial and
 finding 15 remains open.
 
 Next is 0.9.5: duplicates first, quarantine thumbnails and Open, the scan
-measurement, then fresh store assets from `demo-media/`.
+measurement, then fresh store assets from `demo-media/`. Feedback and the local
+crash note are implemented in the working tree (ADR 0007) and ship with it.
 
 ## Build
 
@@ -77,6 +78,7 @@ a new patch; never re-tag, delete a tag, or edit a release.
 - `quarantine/` — trashed files, restore, automatic purge after three days.
 - `settings/` — settings.
 - `decisions/` — `DecisionStore`, `DuplicateIndex`, `FileHash`.
+- `diagnostics/` — feedback text, redaction, local crash note.
 - `WhatsAppScanner`, `WhatsAppStorage`, `CacheCleaner`.
 - `ui/` — palette and view styling.
 
@@ -150,7 +152,10 @@ Ranked roughly by value:
 3. Measure how long the deck takes to open before adding a scan cache. If it is
    fast, fix the two real bugs instead: the X-ray does not refresh on return,
    and the deck never checks All Files Access.
-4. Regenerate the store screenshots on a debug demo root. The Orion listing
+4. Feedback and a local crash note: mailto draft plus Copy behind one preview,
+   diagnostics with no filenames or paths, class-only crash trace, deleted after
+   one prompt.
+5. Regenerate the store screenshots on a debug demo root. The Orion listing
    serves them from `main/docs/images/`, so this is live-facing; then prepare the
    next submission to fix the listing text (it still says "one permission" and
    does not mention the three-day window). Do not edit the closed issue #4035.

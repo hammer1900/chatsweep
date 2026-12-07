@@ -103,6 +103,7 @@ reference only; do not merge its tree back.
 - `quarantine/` — quarantine list, restore, three-day expiry.
 - `settings/` — settings.
 - `decisions/` — `DecisionStore`, `DuplicateIndex`, `FileHash`.
+- `diagnostics/` — feedback draft, redaction, crash note.
 - `WhatsAppScanner.kt`, `WhatsAppStorage.kt`, `CacheCleaner.kt`.
 - `ui/` — palette and view styling.
 

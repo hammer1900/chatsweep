@@ -11,7 +11,9 @@ wrong and have not fixed yet.
 ## What holds
 
 - The shipped APK has **no `INTERNET` permission** and no network code, no
-  analytics, no accounts, and no logging of paths or filenames.
+  analytics, no accounts, and no logging of paths or filenames. The only local
+  failure record is the crash note described below: class names and frames
+  only, in `no_backup`, deleted after one prompt.
 - Release builds are not debuggable; the debug-only exported deck and
   `--es root` override are absent from release.
 - Quarantine lives in app-specific external storage; other apps cannot read it
@@ -21,6 +23,22 @@ wrong and have not fixed yet.
   `ACCESS_NETWORK_STATE` and `WAKE_LOCK`; neither is network access.
 - No critical or high-severity remote code execution and no cross-app data read
   were found.
+
+## Support channel (0.9.5)
+
+- Feedback is an `ACTION_SENDTO` draft shown in a preview first. The app never
+  sends; the user's mail app does.
+- Diagnostics contain version, Android release/SDK, manufacturer/model, All
+  Files Access state, media-folder presence, rounded folder counts and the
+  quarantine total. No filenames, paths, media, per-chat data or free space.
+- The crash note is one file in `filesDir/no_backup`, excluded from both backup
+  rule sets. It contains device facts and a class-only stack trace; every
+  exception message is dropped before writing. It is prompted once, then deleted
+  on send, copy or dismiss, and overwritten by the next crash.
+- Clipboard writes are user-initiated; the crash copy is marked sensitive on
+  Android 13+.
+- No new permission and no `<queries>` element: `startActivity` is wrapped in a
+  try/catch instead of resolving the mail intent first.
 
 ## Findings
 
