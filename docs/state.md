@@ -92,6 +92,11 @@ marketing-only, never shipped in the APK. Rebuild with
 The stock is royalty-free, not public domain: do not imply that the people in
 the photos endorse ChatSweep.
 
+`docs/brand/` holds the traced icon source and `docs/brand/README.md`.
+`tools/make-icons.sh` regenerates the adaptive foreground, monochrome layer,
+legacy square/round mipmaps and the 512 px store icon from that source. The
+shipped mark is a mint tile (`#9BE3B8`) with the glyph in `#0F1113`.
+
 ## Security
 
 The current audit and its open findings are in [`docs/security.md`](security.md).
