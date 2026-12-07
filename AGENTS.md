@@ -15,9 +15,10 @@ in `../AGENTS.md`. They are not repeated here.
 
 ## Status
 
-Shipped as a signed 0.9.3 on GitHub releases. Orion submission is pending;
-F-Droid becomes available after 2027-03-03. Detail, including the release
-ritual and channel states, is in [`docs/state.md`](docs/state.md).
+Shipped as a signed 0.9.3 on GitHub releases. The Orion listing went live on
+2026-12-06 (issue #4035 closed); F-Droid becomes available after 2027-03-03.
+Detail, including the release ritual and channel states, is in
+[`docs/state.md`](docs/state.md).
 
 ## Build and verify
 
@@ -84,8 +85,8 @@ reference only; do not merge its tree back.
 ## Store channels
 
 - **GitHub releases:** live, 0.9.3.
-- **Orion:** issue #4035, awaiting batch approval. `releaseKeyword` is `"apk"`.
-  Process and JSON template: `../store-submission.md`.
+- **Orion:** live since 2026-12-06, issue #4035 closed. `releaseKeyword` is
+  `"apk"`. Process and JSON template: `../store-submission.md`.
 - **F-Droid:** application due after 2027-03-03 (three-month activity clock
   started 2026-12-03).
 - **Google Play:** not attempted. Needs a `MANAGE_EXTERNAL_STORAGE` declaration.

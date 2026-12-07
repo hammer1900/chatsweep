@@ -104,9 +104,13 @@ action.
 | Channel | State |
 |---|---|
 | GitHub releases | live, 0.9.3 |
-| Orion Store | submission issue #4035, awaiting batch approval |
+| Orion Store | live since 2026-12-06, issue #4035 closed |
 | F-Droid | application due after 2027-03-03 |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
+
+Orion serves the five screenshots from `main/docs/images/`, so replacing those
+files updates the live listing without a new submission. The listing text is
+fixed in Orion's `apps.json` and needs a new submission to change.
 
 Orion mechanics and the submission JSON template live in `../store-submission.md`.
 
@@ -160,8 +164,10 @@ Then bump to 0.9.4, release, and push `docs/security.md` with it.
 4. Measure how long the deck takes to open before adding a scan cache. If it is
    fast, fix the two real bugs instead: the X-ray does not refresh on return,
    and the deck never checks All Files Access.
-5. Regenerate the store screenshots on a debug demo root, then prepare the next
-   Orion submission. Do not edit the pending issue #4035.
+5. Regenerate the store screenshots on a debug demo root. The Orion listing
+   serves them from `main/docs/images/`, so this is live-facing; then prepare the
+   next submission to fix the listing text (it still says "one permission" and
+   does not mention the three-day window). Do not edit the closed issue #4035.
 
 ### Duplicates, the two kinds
 
