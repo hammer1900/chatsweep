@@ -1,0 +1,5 @@
+- Undo now covers keeps as well as trashes: taking back a keep returns the card and cancels the lease.
+- Restoring from Quarantine never overwrites a file that has appeared at the same path; it restores beside it under a "(restored)" name.
+- Quarantine records survive unusual filenames, and a failed move puts the original back instead of stranding it.
+- Media is parsed only when you tap play.
+- The Quarantine screen is no longer reachable by other apps, backups exclude the quarantine, and Android 13+ keeps the last viewed media out of the recent-apps snapshot.

@@ -3,11 +3,13 @@ package com.cleansweep.whatsapp.quarantine
 import android.app.Activity
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.cleansweep.whatsapp.decisions.DecisionStore
+import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import java.text.SimpleDateFormat
@@ -27,6 +29,7 @@ class QuarantineActivity : Activity() {
 
     private lateinit var quarantine: Quarantine
     private lateinit var decisions: DecisionStore
+    private lateinit var duplicates: DuplicateIndex
     private lateinit var summary: TextView
     private lateinit var list: LinearLayout
     private lateinit var selfTestResult: TextView
@@ -34,9 +37,18 @@ class QuarantineActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
 
-        quarantine = Quarantine(File(getExternalFilesDir(null), "quarantine")).ensure()
-        decisions = DecisionStore(File(filesDir, "decisions.tsv"))
+        val externalRoot = getExternalFilesDir(null)
+        if (externalRoot == null) {
+            finish()
+            return
+        }
+        quarantine = Quarantine(File(externalRoot, "quarantine")).ensure()
+        decisions = DecisionStore.shared(File(filesDir, "decisions.tsv"))
+        duplicates = DuplicateIndex.shared(File(filesDir, "kept-hashes.tsv"))
         purgedOnOpen = quarantine.purgeExpired(System.currentTimeMillis())
 
         val root = LinearLayout(this).apply {
@@ -76,6 +88,7 @@ class QuarantineActivity : Activity() {
             for (entry in quarantine.entries()) {
                 if (quarantine.restore(entry)) {
                     decisions.forgetByPath(entry.originalPath)
+                    duplicates.removePath(entry.originalPath)
                     n++
                 }
             }
@@ -144,7 +157,10 @@ class QuarantineActivity : Activity() {
 
             row.addView(ViewStyle.button(this, "Restore", ViewStyle.Kind.NEUTRAL) {
                 val ok = quarantine.restore(entry)
-                if (ok) decisions.forgetByPath(entry.originalPath)
+                if (ok) {
+                    decisions.forgetByPath(entry.originalPath)
+                    duplicates.removePath(entry.originalPath)
+                }
                 render()
                 if (!ok) summary.text = "Could not restore; file may be missing"
             })
@@ -186,11 +202,13 @@ class QuarantineActivity : Activity() {
         }
     }
 
-    /** Proves the move/restore round trip on this device with our own files. */
+    /** Proves the move/restore round trip on our own files, never user data. */
     private fun selfTest() {
         selfTestResult.text = "running…"
         thread {
-            val dir = File(getExternalFilesDir(null), "selftest").apply { mkdirs() }
+            val dir = File(cacheDir, "selftest").apply { mkdirs() }
+            val test = Quarantine(File(cacheDir, "selftest-quarantine")).ensure()
+            test.purgeAll()
             val stamp = System.currentTimeMillis()
             val sources = (1..5).map { i ->
                 File(dir, "selftest-$stamp-$i.bin").apply {
@@ -200,29 +218,30 @@ class QuarantineActivity : Activity() {
             val sizes = sources.associateWith { it.length() }
             val now = System.currentTimeMillis()
 
-            val pairs = sources.map { it to quarantine.moveIn(it, now) }
+            val pairs = sources.map { it to test.moveIn(it, now) }
 
             val movedFive = pairs.all { (src, entry) ->
                 entry != null &&
                     !src.exists() &&
-                    quarantine.storedFile(entry.id).length() == sizes.getValue(src)
+                    test.storedFile(entry.id).length() == sizes.getValue(src)
             }
             val restoredFive = pairs.all { (src, entry) ->
                 entry != null &&
-                    quarantine.restore(entry) &&
+                    test.restore(entry) &&
                     src.isFile &&
                     src.length() == sizes.getValue(src)
             }
 
             val purgedSource = File(dir, "selftest-purge-$stamp.bin").apply { writeBytes(ByteArray(2048)) }
-            val purgedEntry = quarantine.moveIn(purgedSource, now)
+            val purgedEntry = test.moveIn(purgedSource, now)
             val purgedOne = purgedEntry != null &&
-                quarantine.purgeAll() == 1 &&
-                !quarantine.storedFile(purgedEntry.id).exists()
+                test.purgeAll() == 1 &&
+                !test.storedFile(purgedEntry.id).exists()
 
-            val journalEmpty = quarantine.entries().isEmpty()
+            val journalEmpty = test.entries().isEmpty()
             sources.forEach { it.delete() }
             purgedSource.delete()
+            test.purgeAll()
 
             val pass = movedFive && restoredFive && purgedOne && journalEmpty
             val line = "self-test ${if (pass) "PASS" else "FAIL"}\n" +

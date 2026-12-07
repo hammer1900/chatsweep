@@ -87,4 +87,30 @@ class SessionTallyTest {
         tally.undoDuplicateTrash()
         assertEquals(0, tally.duplicateCount)
     }
+
+    @Test
+    fun `undoKeep takes one keep back`() {
+        val tally = SessionTally()
+        tally.keep(2_000L)
+        tally.keep(3_000L)
+
+        tally.undoKeep(3_000L)
+
+        assertEquals(1, tally.keptCount)
+        assertEquals(2_000L, tally.keptBytes)
+        assertEquals(1, tally.decidedCount)
+    }
+
+    @Test
+    fun `undoKeep never goes below zero and can empty the session`() {
+        val tally = SessionTally()
+        tally.keep(500L)
+
+        tally.undoKeep(500L)
+        tally.undoKeep(500L)
+
+        assertEquals(0, tally.keptCount)
+        assertEquals(0L, tally.keptBytes)
+        assertTrue(tally.isEmpty)
+    }
 }

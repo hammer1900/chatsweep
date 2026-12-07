@@ -57,7 +57,7 @@
         -->
         <activity
             android:name="com.cleansweep.whatsapp.quarantine.QuarantineActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="Quarantine"
             android:theme="@style/ChatSweep.Window" />
 

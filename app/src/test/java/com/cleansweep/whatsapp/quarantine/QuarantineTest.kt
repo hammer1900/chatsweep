@@ -2,6 +2,7 @@ package com.cleansweep.whatsapp.quarantine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -176,5 +177,46 @@ class QuarantineTest {
 
         assertEquals(0, q.purgeExpired(now))
         assertEquals(listOf(entry.id), q.entries().map { it.id })
+    }
+
+    @Test
+    fun `restore does not overwrite a file that now occupies the path`() {
+        val q = quarantine()
+        val original = source("media/doc.mp4", ByteArray(4) { 1 })
+        val entry = q.moveIn(original, now = 1L)!!
+
+        original.writeBytes(ByteArray(4) { 9 })
+
+        val restored = q.restoreTo(entry)!!
+
+        assertTrue(restored.isFile)
+        assertNotEquals(original.absolutePath, restored.absolutePath)
+        assertEquals(9.toByte(), original.readBytes()[0])
+        assertEquals(1.toByte(), restored.readBytes()[0])
+        assertTrue(q.entries().isEmpty())
+    }
+
+    @Test
+    fun `a filename with a tab or newline survives the journal`() {
+        val q = quarantine()
+        val weird = source("media/weird\ttab\nname.mp4", ByteArray(6))
+        val entry = q.moveIn(weird, now = 1L)!!
+
+        val reloaded = Quarantine(File(tmp.root, "quarantine")).entries().single()
+
+        assertEquals(entry.id, reloaded.id)
+        assertEquals(weird.absolutePath, reloaded.originalPath)
+    }
+
+    @Test
+    fun `a legacy journal without a header still parses`() {
+        val q = quarantine()
+        q.ensure()
+        File(tmp.root, "quarantine/journal.tsv").writeText("/id\t/media/old.mp4\t12\t5\n")
+
+        val entry = q.entries().single()
+
+        assertEquals("/media/old.mp4", entry.originalPath)
+        assertEquals(12L, entry.sizeBytes)
     }
 }

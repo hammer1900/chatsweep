@@ -29,8 +29,8 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        decisions = DecisionStore(File(filesDir, "decisions.tsv"))
-        duplicates = DuplicateIndex(File(filesDir, "kept-hashes.tsv"))
+        decisions = DecisionStore.shared(File(filesDir, "decisions.tsv"))
+        duplicates = DuplicateIndex.shared(File(filesDir, "kept-hashes.tsv"))
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

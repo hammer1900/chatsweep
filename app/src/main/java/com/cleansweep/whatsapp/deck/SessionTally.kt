@@ -41,6 +41,13 @@ class SessionTally {
         trashedBytes = (trashedBytes - bytes).coerceAtLeast(0)
     }
 
+    /** A keep taken back is not kept as far as this session is concerned. */
+    fun undoKeep(bytes: Long) {
+        if (keptCount == 0) return
+        keptCount--
+        keptBytes = (keptBytes - bytes).coerceAtLeast(0)
+    }
+
     /** A trashed file that the duplicate badge identified. */
     fun duplicateTrash() {
         duplicateCount++

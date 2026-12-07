@@ -11,11 +11,11 @@ in `../AGENTS.md`. They are not repeated here.
 - Package id: `io.github.hammer1900.chatsweep`. Permanent since 0.9.0.
 - Repo: <https://github.com/hammer1900/chatsweep> · GPL-3.0-or-later ·
   minSdk 30, compile/target SDK 36.
-- Current version: 0.9.3, tag `chatsweep-v0.9.3`, `versionCode` 6.
+- Current version: 0.9.4, tag `chatsweep-v0.9.4`, `versionCode` 7.
 
 ## Status
 
-Shipped as a signed 0.9.3 on GitHub releases. The Orion listing went live on
+Shipped as a signed 0.9.4 on GitHub releases. The Orion listing went live on
 2026-12-06 (issue #4035 closed); F-Droid becomes available after 2027-03-03.
 Detail, including the release ritual and channel states, is in
 [`docs/state.md`](docs/state.md).
@@ -27,8 +27,8 @@ export ANDROID_HOME=~/Android/Sdk
 ./gradlew testDebugUnitTest assembleDebug     # ~3 min from cold
 ```
 
-Green means 39 JVM unit tests pass. The debug APK is
-`app/build/outputs/apk/debug/chatsweep-v0.9.3-debug.apk` and carries an
+Green means 52 JVM unit tests pass. The debug APK is
+`app/build/outputs/apk/debug/chatsweep-v0.9.4-debug.apk` and carries an
 `applicationIdSuffix` of `.debug`, so it installs alongside the release.
 
 `./gradlew assembleRelease` needs the signing material below. It is slower
@@ -84,7 +84,7 @@ reference only; do not merge its tree back.
 
 ## Store channels
 
-- **GitHub releases:** live, 0.9.3.
+- **GitHub releases:** live, 0.9.4.
 - **Orion:** live since 2026-12-06, issue #4035 closed. `releaseKeyword` is
   `"apk"`. Process and JSON template: `../store-submission.md`.
 - **F-Droid:** application due after 2027-03-03 (three-month activity clock

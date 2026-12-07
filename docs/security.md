@@ -22,7 +22,14 @@ wrong and have not fixed yet.
 - No critical or high-severity remote code execution and no cross-app data read
   were found.
 
-## Open findings
+## Findings
+
+Status, 2026-12-07: 0.9.4 fixes findings 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12,
+13 and 14. Finding 4 is only partly fixed — moves now roll back, but a `.part`
+left by a process kill is still hidden from the UI. Finding 15 remains. A
+separate review of the undo change found an animation race that could apply a
+pending keep/trash to the wrong card; it is fixed in 0.9.4. The restore-copy
+mtime edge from that review remains open.
 
 Severity is the reconciled judgement of both audits.
 

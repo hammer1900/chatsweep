@@ -17,16 +17,16 @@ network access. Media3 merges two normal permissions; no `INTERNET`.
 
 | | |
 |---|---|
-| Version | 0.9.3, `versionCode` 6 |
-| Tag | `chatsweep-v0.9.3` |
+| Version | 0.9.4, `versionCode` 7 |
+| Tag | `chatsweep-v0.9.4` |
 | APK | 6.2 MB, signed `CN=ChatSweep` |
 | Releases | <https://github.com/hammer1900/chatsweep/releases> |
-| Tests | 39 JVM unit tests |
-| Code | ~2,600 lines, package `com.cleansweep.whatsapp` |
+| Tests | 52 JVM unit tests |
+| Code | ~2,900 lines, package `com.cleansweep.whatsapp` |
 
-0.9.0 and 0.9.1 were published and retired; 0.9.2 and 0.9.3 remain. The 0.9.3
-release APK was installed over 0.9.2 and launched, and its debug build carries
-the demo harness used for device checks.
+0.9.0 and 0.9.1 were published and retired; 0.9.2, 0.9.3 and 0.9.4 remain. The
+0.9.3 release APK was installed over 0.9.2 and launched, and its debug build
+carries the demo harness used for device checks.
 
 The package name and internal namespace still say `cleansweep` on purpose: 0.9.x
 already shipped under them, and changing the application id would orphan
@@ -34,13 +34,12 @@ installs. Display name, README and store listings say ChatSweep.
 
 ## Where we are
 
-Origin `main` is at `e1a6f93`: roadmap, duplicates-first plan, demo media.
-Two local commits are deliberately not pushed — the security audit
-(`docs/security.md`) and the recents-privacy decision — because 0.9.3 is live and
-the audit names open findings. Publish them with 0.9.4.
+0.9.4 is released: the security fixes, undo for keeps, and the audit itself are
+public together. `docs/security.md` is the work list; finding 4 is partial and
+finding 15 remains open.
 
-The 0.9.4 security patch has not been started. `docs/security.md` is the work
-list; its finding numbers are stable. Do not push the audit alone.
+Next is 0.9.5: duplicates first, quarantine thumbnails and Open, the scan
+measurement, then fresh store assets from `demo-media/`.
 
 ## Build
 
@@ -103,7 +102,7 @@ action.
 
 | Channel | State |
 |---|---|
-| GitHub releases | live, 0.9.3 |
+| GitHub releases | live, 0.9.4 |
 | Orion Store | live since 2026-12-06, issue #4035 closed |
 | F-Droid | application due after 2027-03-03 |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
@@ -128,27 +127,7 @@ Ranked roughly by value:
 
 ## Next
 
-### 0.9.4 — security patch (next, not started)
-
-From `docs/security.md`, roughly 8–10 hours:
-
-1. Restore never overwrites: use a unique sibling name or refuse, and only
-   delete a destination this call created.
-2. Escape the TSV stores; write the journal before moving or roll the move back;
-   recover `.part` files instead of hiding them.
-3. One `DecisionStore` per process, or reload before saving.
-4. Prepare media only on tap; guard the ID3 size; move to Media3 1.12 when it is
-   stable (1.9.2 is current).
-5. Exclude the `external` domain from backup and device transfer; unexport
-   `QuarantineActivity`; remove or scope the FileProvider.
-6. Error states for I/O and missing external storage; run the debug self-test
-   against a temporary quarantine; canonical-path and symlink hardening.
-7. Hide the recents snapshot on Android 13+ with
-   `setRecentsScreenshotEnabled(false)`. No `FLAG_SECURE`.
-
-Then bump to 0.9.4, release, and push `docs/security.md` with it.
-
-### 0.9.5 — features (after the patch)
+### 0.9.5 — features (next)
 
 1. Duplicates first. At deck load, bucket the folder by size and SHA-256 the
    buckets with two or more files, plus any file whose size matches a kept one.
@@ -156,15 +135,13 @@ Then bump to 0.9.4, release, and push `docs/security.md` with it.
    the extra copies are the ones proposed for trashing. Cache hashes by
    path + size + modified time. No groups screen, no bulk action; ADR 0004 needs
    an amendment that allows an exact-duplicate priority, not a finder.
-2. Undo for keeps, with the prior decision restored and duplicate-index
-   entries revoked by path.
-3. Quarantine thumbnails and an Open action. Open hands the file to the user's
+2. Quarantine thumbnails and an Open action. Open hands the file to the user's
    chosen app, which covers documents; there is no in-app document viewer.
    Virtualise the list before adding thumbnails.
-4. Measure how long the deck takes to open before adding a scan cache. If it is
+3. Measure how long the deck takes to open before adding a scan cache. If it is
    fast, fix the two real bugs instead: the X-ray does not refresh on return,
    and the deck never checks All Files Access.
-5. Regenerate the store screenshots on a debug demo root. The Orion listing
+4. Regenerate the store screenshots on a debug demo root. The Orion listing
    serves them from `main/docs/images/`, so this is live-facing; then prepare the
    next submission to fix the listing text (it still says "one permission" and
    does not mention the three-day window). Do not edit the closed issue #4035.
@@ -183,6 +160,17 @@ Then bump to 0.9.4, release, and push `docs/security.md` with it.
 
 Both are exact-hash claims. A shared size is only a candidate filter and is
 never shown as a duplicate on its own.
+
+Device note, 2026-12-07:
+
+- A clip sent with WhatsApp's Document picker landed in
+  `WhatsApp Documents/Sent/` after upload and was byte-identical to the source.
+- The same clip sent through Gallery landed in `WhatsApp Video/Sent/` with
+  different bytes, and the received copy was re-encoded again and smaller.
+
+Exact-hash matching therefore covers documents and forwarded files, not ordinary
+gallery sends. That is why Save to phone comes first, and why perceptual
+matching needs its own decision.
 
 ### After the features release
 

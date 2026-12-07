@@ -1,5 +1,6 @@
 package com.cleansweep.whatsapp.decisions
 
+import com.cleansweep.whatsapp.Tsv
 import java.io.File
 import java.io.IOException
 
@@ -31,29 +32,42 @@ class DecisionStore(private val file: File) {
 
     private var cache: MutableMap<String, Decision>? = null
 
+    @Synchronized
     fun get(key: String): Decision? = load()[key]
 
     /** True when the file should appear in the deck: never decided, or a keep that expired. */
+    @Synchronized
     fun isPending(key: String, now: Long): Boolean {
         val decision = get(key) ?: return true
         return decision.verdict == Verdict.KEEP && decision.revisitAfter <= now
     }
 
+    @Synchronized
     fun recordKeep(key: String, now: Long, snoozeMillis: Long = DEFAULT_SNOOZE_MS) {
         val map = load()
         map[key] = Decision(Verdict.KEEP, now, now + snoozeMillis)
         save(map)
     }
 
+    @Synchronized
     fun recordTrash(key: String, now: Long) {
         val map = load()
         map[key] = Decision(Verdict.TRASH, now, Long.MAX_VALUE)
         save(map)
     }
 
+    @Synchronized
     fun forget(key: String) {
         val map = load()
         if (map.remove(key) != null) save(map)
+    }
+
+    /** Put back a decision captured before an undo, or remove it when null. */
+    @Synchronized
+    fun put(key: String, decision: Decision?) {
+        val map = load()
+        if (decision == null) map.remove(key) else map[key] = decision
+        save(map)
     }
 
     /**
@@ -64,6 +78,7 @@ class DecisionStore(private val file: File) {
      * the safe direction: a file that comes back must be reviewable again, and
      * the only cost is re-deciding a re-downloaded copy.
      */
+    @Synchronized
     fun forgetByPath(path: String): Int {
         val map = load()
         val prefix = "$path|"
@@ -74,23 +89,32 @@ class DecisionStore(private val file: File) {
         return keys.size
     }
 
+    @Synchronized
     fun clear() {
         cache = mutableMapOf()
         file.delete()
     }
 
+    @Synchronized
     fun size(): Int = load().size
 
+    @Synchronized
     fun count(verdict: Verdict): Int = load().values.count { it.verdict == verdict }
 
     // ------------------------------------------------------------------ internals
 
+    @Synchronized
     private fun load(): MutableMap<String, Decision> {
         cache?.let { return it }
 
         val map = mutableMapOf<String, Decision>()
         if (file.isFile) {
+            var encoded = false
             file.forEachLine(Charsets.UTF_8) { line ->
+                if (line == Tsv.DECISIONS_HEADER) {
+                    encoded = true
+                    return@forEachLine
+                }
                 if (line.isBlank()) return@forEachLine
                 val parts = line.split('\t')
                 if (parts.size < 3) return@forEachLine
@@ -105,21 +129,24 @@ class DecisionStore(private val file: File) {
                 val revisitAfter = parts.getOrNull(3)?.toLongOrNull()
                     ?: if (verdict == Verdict.KEEP) decidedAt + DEFAULT_SNOOZE_MS else Long.MAX_VALUE
 
-                map[parts[0]] = Decision(verdict, decidedAt, revisitAfter)
+                val key = if (encoded) Tsv.unescape(parts[0]) else parts[0]
+                map[key] = Decision(verdict, decidedAt, revisitAfter)
             }
         }
         cache = map
         return map
     }
 
+    @Synchronized
     private fun save(map: Map<String, Decision>) {
         cache = map.toMutableMap()
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "${file.name}.tmp")
         try {
             tmp.printWriter(Charsets.UTF_8).use { out ->
+                out.println(Tsv.DECISIONS_HEADER)
                 for ((key, decision) in map) {
-                    out.print(key)
+                    out.print(Tsv.escape(key))
                     out.print('\t')
                     out.print(decision.verdict.name)
                     out.print('\t')
@@ -145,5 +172,16 @@ class DecisionStore(private val file: File) {
         /** Identity of a file for decision purposes. */
         fun key(path: String, sizeBytes: Long, modifiedAt: Long): String =
             "$path|$sizeBytes|$modifiedAt"
+
+        private val shared = mutableMapOf<String, DecisionStore>()
+
+        /**
+         * One store per file per process. Separate instances cache separately,
+         * so a restore in one screen can be overwritten by a stale save in
+         * another. Tests construct directly; the app uses this.
+         */
+        @Synchronized
+        fun shared(file: File): DecisionStore =
+            shared.getOrPut(file.absolutePath) { DecisionStore(file) }
     }
 }

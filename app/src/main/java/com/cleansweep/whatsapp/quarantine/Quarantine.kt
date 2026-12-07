@@ -1,5 +1,6 @@
 package com.cleansweep.whatsapp.quarantine
 
+import com.cleansweep.whatsapp.Tsv
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -58,9 +59,11 @@ class Quarantine(private val root: File) {
 
         if (!part.renameTo(dest)) {
             if (renamed) {
-                // The original name is gone and this is now the only copy of the
-                // bytes. Never delete it: leave it in quarantine as an orphan
-                // that [orphans] will surface, and fail loudly.
+                // The original name is gone. Try to put it back rather than
+                // leaving an unreachable part behind.
+                if (part.renameTo(source)) {
+                    throw IOException("could not finalise ${source.name}; original restored")
+                }
                 throw IOException(
                     "could not finalise ${source.name}; bytes are in ${part.absolutePath}"
                 )
@@ -77,7 +80,18 @@ class Quarantine(private val root: File) {
         }
 
         val entry = QuarantinedFile(id, source.absolutePath, dest.length(), now)
-        appendJournal(entry)
+        try {
+            appendJournal(entry)
+        } catch (e: IOException) {
+            // Bytes moved but no record: put them back so they cannot become an
+            // unclaimed file that a later purge deletes.
+            if (dest.renameTo(source)) {
+                throw IOException("could not record ${source.name}; original restored", e)
+            }
+            throw IOException(
+                "could not record ${source.name}; bytes are in ${dest.absolutePath}", e
+            )
+        }
         entry
     }
 
@@ -86,36 +100,69 @@ class Quarantine(private val root: File) {
     }
 
     /** Put [entry] back where it came from. Removes the journal entry either way. */
-    fun restore(entry: QuarantinedFile): Boolean = synchronized(LOCK) {
+    fun restore(entry: QuarantinedFile): Boolean = restoreTo(entry) != null
+
+    /**
+     * Restore [entry]. If a file already occupies the original path, restore
+     * beside it under a unique name instead of overwriting it. Returns where the
+     * file landed, or null.
+     */
+    fun restoreTo(entry: QuarantinedFile): File? = synchronized(LOCK) {
         val stored = storedFile(entry.id)
         if (!stored.isFile) {
             removeJournalEntry(entry.id)
-            return false
+            return null
         }
 
         val original = File(entry.originalPath)
         original.parentFile?.mkdirs()
 
-        if (stored.renameTo(original)) {
+        val target = uniqueTarget(original)
+        if (stored.renameTo(target)) {
             removeJournalEntry(entry.id)
-            return true
+            return target
         }
 
-        // Rename can fail across filesystems, so fall back to copying and then
-        // dropping the quarantined copy. Never remove it before the copy lands.
+        // Rename can fail across filesystems. Reserve a fresh name so a copy can
+        // never truncate a file that appeared in the meantime.
+        val fresh = uniqueTarget(original)
+        val reserved = try {
+            fresh.createNewFile()
+        } catch (e: IOException) {
+            false
+        }
+        if (!reserved && fresh.exists()) return null
+
         return try {
-            copy(stored, original)
+            copy(stored, fresh)
             if (stored.delete()) {
                 removeJournalEntry(entry.id)
-                true
+                fresh
             } else {
-                // Copy succeeded but the duplicate could not be removed: leave the
-                // journal entry so the file is not silently lost track of.
-                false
+                // The copy landed but the quarantined copy remains: drop the
+                // duplicate we just made and keep the entry for a retry.
+                fresh.delete()
+                null
             }
         } catch (e: IOException) {
-            original.delete()
-            false
+            fresh.delete()
+            null
+        }
+    }
+
+    /** Never hand back a path that already exists. */
+    private fun uniqueTarget(original: File): File {
+        if (!original.exists()) return original
+        val parent = original.parentFile ?: return original
+        val dot = original.name.lastIndexOf('.')
+        val stem = if (dot > 0) original.name.substring(0, dot) else original.name
+        val ext = if (dot > 0) original.name.substring(dot) else ""
+        var n = 1
+        while (true) {
+            val suffix = if (n == 1) " (restored)" else " (restored $n)"
+            val candidate = File(parent, stem + suffix + ext)
+            if (!candidate.exists()) return candidate
+            n++
         }
     }
 
@@ -203,10 +250,11 @@ class Quarantine(private val root: File) {
         ensure()
         val tmp = File(root, "$JOURNAL_NAME.tmp")
         tmp.printWriter(Charsets.UTF_8).use { out ->
+            out.println(Tsv.JOURNAL_HEADER)
             for (e in entries) {
-                out.print(e.id)
+                out.print(Tsv.escape(e.id))
                 out.print('\t')
-                out.print(e.originalPath)
+                out.print(Tsv.escape(e.originalPath))
                 out.print('\t')
                 out.print(e.sizeBytes)
                 out.print('\t')
@@ -221,13 +269,20 @@ class Quarantine(private val root: File) {
 
     private fun readJournal(file: File): List<QuarantinedFile> {
         val result = mutableListOf<QuarantinedFile>()
+        var encoded = false
         file.forEachLine(Charsets.UTF_8) { line ->
+            if (line == Tsv.JOURNAL_HEADER) {
+                encoded = true
+                return@forEachLine
+            }
             if (line.isBlank()) return@forEachLine
             val parts = line.split('\t')
             if (parts.size != 4) return@forEachLine
             val size = parts[2].toLongOrNull() ?: return@forEachLine
             val movedAt = parts[3].toLongOrNull() ?: return@forEachLine
-            result += QuarantinedFile(parts[0], parts[1], size, movedAt)
+            val id = if (encoded) Tsv.unescape(parts[0]) else parts[0]
+            val path = if (encoded) Tsv.unescape(parts[1]) else parts[1]
+            result += QuarantinedFile(id, path, size, movedAt)
         }
         return result
     }

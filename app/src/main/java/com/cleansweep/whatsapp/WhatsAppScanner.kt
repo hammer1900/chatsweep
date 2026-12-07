@@ -1,6 +1,7 @@
 package com.cleansweep.whatsapp
 
 import java.io.File
+import java.nio.file.Files
 
 /** Apparent bytes and file count for one WhatsApp media folder. */
 data class FolderTotal(
@@ -45,6 +46,7 @@ class WhatsAppScanner(private val mediaRoot: File) {
         while (stack.isNotEmpty()) {
             val children = stack.removeLast().listFiles() ?: continue
             for (child in children) {
+                if (Files.isSymbolicLink(child.toPath())) continue
                 if (child.isDirectory) {
                     stack.addLast(child)
                     continue
@@ -74,6 +76,7 @@ class WhatsAppScanner(private val mediaRoot: File) {
         while (stack.isNotEmpty()) {
             val children = stack.removeLast().listFiles() ?: continue
             for (child in children) {
+                if (Files.isSymbolicLink(child.toPath())) continue
                 if (child.isDirectory) {
                     stack.addLast(child)
                     continue

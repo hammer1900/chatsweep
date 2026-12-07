@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
+import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -36,6 +37,7 @@ import com.cleansweep.whatsapp.MediaFolder
 import com.cleansweep.whatsapp.Section
 import com.cleansweep.whatsapp.WhatsAppScanner
 import com.cleansweep.whatsapp.WhatsAppStorage
+import com.cleansweep.whatsapp.decisions.Decision
 import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.decisions.FileHash
@@ -82,15 +84,35 @@ class DeckActivity : Activity() {
     private var newIndex = 0
     private var revisitIndex = 0
 
-    private data class UndoEntry(
-        val pile: Pile,
-        val index: Int,
-        val quarantined: QuarantinedFile,
-        val file: MediaFile,
-        val duplicate: Boolean
-    )
+    /**
+     * One reversible action. A keep can be taken back before the session ends;
+     * a trash can be restored from quarantine. [previous] is the decision the
+     * file had before this action, so undo can put it back instead of guessing.
+     */
+    private sealed class HistoryEntry {
+        abstract val pile: Pile
+        abstract val index: Int
+        abstract val file: MediaFile
+        abstract val previous: Decision?
 
-    private val history = ArrayDeque<UndoEntry>()
+        data class Kept(
+            override val pile: Pile,
+            override val index: Int,
+            override val file: MediaFile,
+            override val previous: Decision?
+        ) : HistoryEntry()
+
+        data class Trashed(
+            override val pile: Pile,
+            override val index: Int,
+            override val file: MediaFile,
+            override val previous: Decision?,
+            val quarantined: QuarantinedFile,
+            val duplicate: Boolean
+        ) : HistoryEntry()
+    }
+
+    private val history = ArrayDeque<HistoryEntry>()
 
     private lateinit var header: TextView
     private lateinit var newTab: TextView
@@ -108,6 +130,8 @@ class DeckActivity : Activity() {
     private lateinit var timeText: TextView
     private val ticker = Handler(Looper.getMainLooper())
     private lateinit var undoButton: Button
+    private lateinit var trashButton: Button
+    private lateinit var keepButton: Button
     private lateinit var emptyButton: Button
     private lateinit var doneButton: Button
     private lateinit var trashStamp: TextView
@@ -117,6 +141,7 @@ class DeckActivity : Activity() {
     private var summaryDialog: Dialog? = null
     private var duplicateTrashPending = false
     private var loading = true
+    private var undoing = false
 
     private var tracking = false
     private var downX = 0f
@@ -135,14 +160,22 @@ class DeckActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
 
         mediaRoot = resolveMediaRoot()
         folder = runCatching {
             MediaFolder.valueOf(intent?.getStringExtra(EXTRA_FOLDER) ?: MediaFolder.VIDEO.name)
         }.getOrDefault(MediaFolder.VIDEO)
-        decisions = DecisionStore(File(filesDir, "decisions.tsv"))
-        duplicates = DuplicateIndex(File(filesDir, "kept-hashes.tsv"))
-        quarantine = Quarantine(File(getExternalFilesDir(null), "quarantine")).ensure()
+        decisions = DecisionStore.shared(File(filesDir, "decisions.tsv"))
+        duplicates = DuplicateIndex.shared(File(filesDir, "kept-hashes.tsv"))
+        val externalRoot = getExternalFilesDir(null)
+        if (externalRoot == null) {
+            finish()
+            return
+        }
+        quarantine = Quarantine(File(externalRoot, "quarantine")).ensure()
         velocity = VelocityTracker.obtain()
 
         player = ExoPlayer.Builder(this).build().apply {
@@ -193,7 +226,7 @@ class DeckActivity : Activity() {
         root.addView(tabs)
 
         duplicateHint = ViewStyle.button(this, "", ViewStyle.Kind.NEUTRAL) {
-            if (!animating && currentIndex() < currentList().size) {
+            if (!animating && !undoing && currentIndex() < currentList().size) {
                 duplicateTrashPending = true
                 animateOut(-1)
             }
@@ -299,17 +332,15 @@ class DeckActivity : Activity() {
         root.addView(transport)
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(
-            ViewStyle.button(this, "Trash", ViewStyle.Kind.DANGER_OUTLINE) { animateOut(-1) },
-            weight(endMargin = 8)
-        )
+        trashButton = ViewStyle.button(this, "Trash", ViewStyle.Kind.DANGER_OUTLINE) {
+            animateOut(-1)
+        }
+        buttons.addView(trashButton, weight(endMargin = 8))
         undoButton = ViewStyle.button(this, "Undo", ViewStyle.Kind.NEUTRAL) { undo() }
         undoButton.isEnabled = false
         buttons.addView(undoButton, weight(endMargin = 8))
-        buttons.addView(
-            ViewStyle.button(this, "Keep", ViewStyle.Kind.PRIMARY) { animateOut(1) },
-            weight()
-        )
+        keepButton = ViewStyle.button(this, "Keep", ViewStyle.Kind.PRIMARY) { animateOut(1) }
+        buttons.addView(keepButton, weight())
         root.addView(buttons)
 
         emptyButton = ViewStyle.button(this, "Back to X-ray", ViewStyle.Kind.NEUTRAL) { finish() }
@@ -340,7 +371,8 @@ class DeckActivity : Activity() {
         val onCard = ev.y >= card.top && ev.y <= card.bottom
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                tracking = onCard && !animating && currentIndex() < currentList().size
+                tracking = !undoing && onCard && !animating &&
+                    currentIndex() < currentList().size
                 if (tracking) {
                     downX = ev.x
                     downY = ev.y
@@ -385,7 +417,7 @@ class DeckActivity : Activity() {
     }
 
     private fun animateOut(direction: Int) {
-        if (animating || currentIndex() >= currentList().size) return
+        if (animating || undoing || currentIndex() >= currentList().size) return
         animating = true
         val width = card.width.coerceAtLeast(1)
 
@@ -399,8 +431,10 @@ class DeckActivity : Activity() {
                     else android.view.HapticFeedbackConstants.CONFIRM
                 )
                 resetCard()
-                if (direction < 0) trashCurrent() else keepCurrent()
+                // Clear the flag before recording the action, so the footer
+                // reflects the new history immediately and Undo cannot race it.
                 animating = false
+                if (direction < 0) trashCurrent() else keepCurrent()
             }
             .start()
     }
@@ -448,6 +482,7 @@ class DeckActivity : Activity() {
     }
 
     private fun switchTo(target: Pile) {
+        if (undoing || animating) return
         if (target == pile) return
         pile = target
         show()
@@ -525,7 +560,8 @@ class DeckActivity : Activity() {
         val playable = kind == Kind.VIDEO || kind == Kind.AUDIO
         transport.visibility = if (playable) View.VISIBLE else View.GONE
         if (playable) {
-            preparePlayer(current)
+            // Parse nothing until the user asks to play. A card can arrive from
+            // any WhatsApp sender, and every parser is attack surface.
             seekBar.progress = 0
             timeText.text = "--:-- / --:--"
         } else {
@@ -575,18 +611,18 @@ class DeckActivity : Activity() {
             if (!isCurrent(file.path)) return@thread
             hashes[file.path] = hash
 
-            val existing = duplicates.pathFor(hash) ?: return@thread
+            val twins = duplicates.pathsFor(hash)
             runOnUiThread {
                 if (!isCurrent(file.path)) return@runOnUiThread
-                if (existing == file.path) return@runOnUiThread
-                if (!isStillKept(existing)) return@runOnUiThread
-                // The glossary calls Sent the cheap pile: never suggest deleting
-                // a received copy and keeping the one that was sent.
-                if (file.section != Section.SENT &&
-                    File(existing).parentFile?.name == "Sent"
-                ) {
-                    return@runOnUiThread
-                }
+                val existing = twins.firstOrNull { twin ->
+                    twin != file.path &&
+                        isStillKept(twin) &&
+                        // The glossary calls Sent the cheap pile: never suggest
+                        // deleting a received copy and keeping the sent one.
+                        (file.section == Section.SENT ||
+                            File(twin).parentFile?.name != "Sent")
+                } ?: return@runOnUiThread
+
                 duplicateHint.text = "Identical to ${File(existing).name} · trash this copy"
                 duplicateHint.visibility = View.VISIBLE
             }
@@ -613,22 +649,35 @@ class DeckActivity : Activity() {
     private fun keepCurrent() {
         if (currentIndex() >= currentList().size) return
         val current = currentList()[currentIndex()]
+        val key = keyOf(current)
+        val previous = decisions.get(key)
         val now = System.currentTimeMillis()
 
-        decisions.recordKeep(keyOf(current), now)
+        val saved = runCatching { decisions.recordKeep(key, now) }.isSuccess
+        if (!saved) {
+            header.text = "Could not save the decision"
+            return
+        }
         tally.keep(current.sizeBytes)
+        history.addLast(HistoryEntry.Kept(pile, currentIndex(), current, previous))
 
         val known = hashes[current.path]
         thread {
             val hash = known ?: FileHash.sha256(File(current.path))
             if (hash != null) {
                 duplicates.add(hash, current.path)
-                // The next card may have been checked before this entry landed,
-                // so give it a second look now that the index has it.
-                runOnUiThread {
-                    val list = currentList()
-                    val index = currentIndex()
-                    if (index < list.size) checkDuplicate(list[index])
+                // Undo may have landed while this hash was being computed.
+                if (decisions.get(key)?.verdict != Verdict.KEEP) {
+                    duplicates.removePath(current.path)
+                    hashes.remove(current.path)
+                } else {
+                    // The next card may have been checked before this entry
+                    // landed, so give it a second look now that the index has it.
+                    runOnUiThread {
+                        val list = currentList()
+                        val index = currentIndex()
+                        if (index < list.size) checkDuplicate(list[index])
+                    }
                 }
             }
         }
@@ -646,7 +695,13 @@ class DeckActivity : Activity() {
             return
         }
 
-        val entry = quarantine.moveIn(File(current.path), System.currentTimeMillis())
+        val entry = try {
+            quarantine.moveIn(File(current.path), System.currentTimeMillis())
+        } catch (e: Exception) {
+            duplicateTrashPending = false
+            header.text = "Could not move ${File(current.path).name}"
+            return
+        }
         if (entry == null) {
             duplicateTrashPending = false
             setIndex(currentIndex() + 1)
@@ -655,32 +710,99 @@ class DeckActivity : Activity() {
         }
 
         val wasDuplicate = duplicateTrashPending
+        val key = keyOf(current)
+        val previous = decisions.get(key)
         duplicateTrashPending = false
-        decisions.recordTrash(keyOf(current), System.currentTimeMillis())
-        history.addLast(UndoEntry(pile, currentIndex(), entry, current, wasDuplicate))
+        decisions.recordTrash(key, System.currentTimeMillis())
+        history.addLast(
+            HistoryEntry.Trashed(pile, currentIndex(), current, previous, entry, wasDuplicate)
+        )
         tally.trash(entry.sizeBytes)
         if (wasDuplicate) tally.duplicateTrash()
+        // A previously kept file that is now trashed must stop vouching for twins.
+        duplicates.removePath(current.path)
+        hashes.remove(current.path)
         bitmaps.remove(current.path)
         advance()
     }
 
     private fun undo() {
-        val last = history.removeLastOrNull() ?: return
-        header.text = "Restoring…"
-        thread {
-            val restored = quarantine.restore(last.quarantined)
-            runOnUiThread {
-                if (restored) {
-                    decisions.forget(keyOf(last.file))
-                    tally.undoTrash(last.quarantined.sizeBytes)
-                    if (last.duplicate) tally.undoDuplicateTrash()
+        // Never undo while a card is still flying: the pending keep/trash reads
+        // currentIndex() when it lands, so a rewind now would apply it to the
+        // wrong card.
+        if (animating || undoing) return
+        val last = history.removeLastOrNull()
+        if (last == null) {
+            updateFooter()
+            return
+        }
+        undoing = true
+        updateFooter()
+
+        try {
+            when (last) {
+                is HistoryEntry.Kept -> {
+                    decisions.put(keyOf(last.file), last.previous)
+                    duplicates.removePath(last.file.path)
+                    hashes.remove(last.file.path)
+                    tally.undoKeep(last.file.sizeBytes)
                     pile = last.pile
                     setIndex(last.index)
-                } else {
-                    header.text = "Could not restore ${File(last.file.path).name}"
+                    undoing = false
+                    reindexIfKept(last.file, last.previous)
+                    show()
                 }
-                show()
+
+                is HistoryEntry.Trashed -> {
+                    val key = keyOf(last.file)
+                    // Put the decision back before the bytes: dying in between
+                    // leaves a file that is visible in Quarantine, not a file
+                    // that is back on disk but permanently marked TRASH.
+                    decisions.put(key, last.previous)
+                    header.text = "Restoring…"
+                    thread {
+                        val restored = runCatching { quarantine.restore(last.quarantined) }
+                            .getOrDefault(false)
+                        runOnUiThread {
+                            if (restored) {
+                                duplicates.removePath(last.file.path)
+                                hashes.remove(last.file.path)
+                                tally.undoTrash(last.quarantined.sizeBytes)
+                                if (last.duplicate) tally.undoDuplicateTrash()
+                                pile = last.pile
+                                setIndex(last.index)
+                                undoing = false
+                                reindexIfKept(last.file, last.previous)
+                                show()
+                            } else {
+                                runCatching {
+                                    decisions.recordTrash(key, System.currentTimeMillis())
+                                }
+                                history.addLast(last)
+                                undoing = false
+                                updateFooter()
+                                header.text =
+                                    "Could not restore ${File(last.file.path).name}"
+                            }
+                        }
+                    }
+                }
             }
+        } catch (e: Exception) {
+            history.addLast(last)
+            undoing = false
+            updateFooter()
+            header.text = "Could not undo"
+        }
+    }
+
+    /** A keep that was revoked by trash or undo must vouch for twins again. */
+    private fun reindexIfKept(file: MediaFile, previous: Decision?) {
+        if (previous?.verdict != Verdict.KEEP) return
+        val known = hashes[file.path]
+        thread {
+            val hash = known ?: FileHash.sha256(File(file.path)) ?: return@thread
+            if (isStillKept(file.path)) duplicates.add(hash, file.path)
         }
     }
 
@@ -696,7 +818,7 @@ class DeckActivity : Activity() {
     // ------------------------------------------------------------------ session
 
     private fun endSession() {
-        if (loading) return
+        if (loading || undoing || animating) return
         if (tally.isEmpty) {
             finish()
             return
@@ -893,6 +1015,7 @@ class DeckActivity : Activity() {
     }
 
     private fun togglePlayback() {
+        if (undoing) return
         if (currentIndex() >= currentList().size) return
         val current = currentList()[currentIndex()]
         val kind = kindOf(current.path)
@@ -907,9 +1030,40 @@ class DeckActivity : Activity() {
             player.play()
             return
         }
+        if (looksLikeHugeId3(File(current.path))) {
+            playerMessage.text = "Cannot play this file"
+            playerMessage.visibility = View.VISIBLE
+            poster.visibility = View.VISIBLE
+            return
+        }
         preparePlayer(current)
         revealPlayer()
         player.play()
+    }
+
+    /**
+     * An ID3v2 header can declare a size up to ~256 MB, and older Media3
+     * allocates it while sniffing. Refuse implausible headers before the player
+     * sees the file.
+     */
+    private fun looksLikeHugeId3(file: File): Boolean = try {
+        file.inputStream().use { input ->
+            val head = ByteArray(10)
+            if (input.read(head) < 10) return false
+            if (head[0] != 'I'.code.toByte() ||
+                head[1] != 'D'.code.toByte() ||
+                head[2] != '3'.code.toByte()
+            ) {
+                return false
+            }
+            val size = ((head[6].toInt() and 0x7f) shl 21) or
+                ((head[7].toInt() and 0x7f) shl 14) or
+                ((head[8].toInt() and 0x7f) shl 7) or
+                (head[9].toInt() and 0x7f)
+            size > ID3_LIMIT
+        }
+    } catch (e: Exception) {
+        false
     }
 
     private fun revealPlayer() {
@@ -990,12 +1144,23 @@ class DeckActivity : Activity() {
         val reclaimable = quarantine.entries().sumOf { it.sizeBytes }
         footer.text = "${size(reclaimable)} reclaimable · ${remaining(Pile.NEW)} new · " +
             "${remaining(Pile.REVISIT)} to revisit"
-        undoButton.isEnabled = history.isNotEmpty()
+
+        undoButton.text = when (history.lastOrNull()) {
+            is HistoryEntry.Kept -> "Undo keep"
+            is HistoryEntry.Trashed -> "Undo trash"
+            null -> "Undo"
+        }
+        undoButton.isEnabled = !animating && !undoing && history.isNotEmpty()
+        trashButton.isEnabled = !undoing
+        keepButton.isEnabled = !undoing
+        doneButton.isEnabled = !loading && !undoing
     }
 
     private fun isInsideMediaRoot(path: String): Boolean {
-        val root = mediaRoot.absolutePath.trimEnd('/')
-        return path.startsWith("$root/")
+        val root = runCatching { mediaRoot.canonicalPath }.getOrElse { mediaRoot.absolutePath }
+            .trimEnd('/')
+        val target = runCatching { File(path).canonicalPath }.getOrElse { path }
+        return target.startsWith("$root/")
     }
 
     /**
@@ -1028,7 +1193,12 @@ class DeckActivity : Activity() {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(path)
-            retriever.getFrameAtTime(1_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            retriever.getScaledFrameAtTime(
+                1_000,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                TARGET_PX,
+                TARGET_PX
+            )
         } catch (e: Exception) {
             null
         } finally {
@@ -1112,5 +1282,6 @@ class DeckActivity : Activity() {
         const val FLY_MS = 180L
         const val SPRING_MS = 160L
         const val TARGET_PX = 1080
+        const val ID3_LIMIT = 1_000_000
     }
 }

@@ -2,6 +2,7 @@ package com.cleansweep.whatsapp.decisions
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -144,5 +145,29 @@ class DecisionStoreTest {
         s.forgetByPath("/a.mp4")
 
         assertFalse(s.isPending(DecisionStore.key("/a.mp4.bak", 1, 1), now = 2L))
+    }
+
+    @Test
+    fun `put restores a previous decision and null removes it`() {
+        val s = store()
+        val key = DecisionStore.key("/media/keep.mp4", 10, 20)
+        val keep = Decision(Verdict.KEEP, 1_000L, 2_000L)
+
+        s.put(key, keep)
+        assertEquals(keep, s.get(key))
+
+        s.put(key, null)
+        assertNull(s.get(key))
+    }
+
+    @Test
+    fun `keys with separators survive a reload`() {
+        val key = DecisionStore.key("/media/a\tb\nc|d.mp4", 1, 2)
+        store().recordKeep(key, now = 1L)
+
+        val reloaded = store().get(key)
+
+        assertNotNull(reloaded)
+        assertEquals(Verdict.KEEP, reloaded!!.verdict)
     }
 }
