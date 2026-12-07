@@ -11,7 +11,7 @@ then lets you clear it one file at a time, without guessing.
 |---|---|---|
 | ![X-ray](docs/images/01-xray.png) | ![Deck](docs/images/02-deck-video.png) | ![Quarantine](docs/images/04-quarantine.png) |
 
-**Status:** 0.9.4, signed release on GitHub. Orion listing is live; F-Droid
+**Status:** 0.9.5, signed release on GitHub. Orion listing is live; F-Droid
 becomes available after 2027-03-03. Current state, build and release ritual:
 [`docs/state.md`](docs/state.md).
 
@@ -60,7 +60,7 @@ Needs JDK 17+ and an Android SDK with platform 36.
 
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew assembleDebug      # chatsweep-v0.9.4-debug.apk
+./gradlew assembleDebug      # chatsweep-v0.9.5-debug.apk
 ./gradlew testDebugUnitTest  # 65 unit tests
 ```
 

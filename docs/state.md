@@ -10,23 +10,21 @@ lets you review media one file at a time in two piles (New / Revisit) where a
 keep is a 90-day lease, and moves trashed files into a quarantine that can be
 undone for three days before an automatic purge.
 
-0.9.3, GPL-3.0-or-later, one user-facing permission (All Files Access), no
+0.9.5, GPL-3.0-or-later, one user-facing permission (All Files Access), no
 network access. Media3 merges two normal permissions; no `INTERNET`.
 
 ## Release
 
 | | |
 |---|---|
-| Version | 0.9.4, `versionCode` 7 |
-| Tag | `chatsweep-v0.9.4` |
-| APK | 6.2 MB, signed `CN=ChatSweep` |
+| Version | 0.9.5, `versionCode` 8 |
+| Tag | `chatsweep-v0.9.5` |
+| APK | 6.3 MB, signed `CN=ChatSweep` |
 | Releases | <https://github.com/hammer1900/chatsweep/releases> |
-| Tests | 52 JVM unit tests |
-| Code | ~2,900 lines, package `com.cleansweep.whatsapp` |
+| Tests | 65 JVM unit tests |
+| Code | ~3,400 lines, package `com.cleansweep.whatsapp` |
 
-0.9.0 and 0.9.1 were published and retired; 0.9.2, 0.9.3 and 0.9.4 remain. The
-0.9.3 release APK was installed over 0.9.2 and launched, and its debug build
-carries the demo harness used for device checks.
+0.9.0 and 0.9.1 were published and retired; 0.9.2 through 0.9.5 remain.
 
 The package name and internal namespace still say `cleansweep` on purpose: 0.9.x
 already shipped under them, and changing the application id would orphan
@@ -34,14 +32,12 @@ installs. Display name, README and store listings say ChatSweep.
 
 ## Where we are
 
-0.9.4 is released: the security fixes, undo for keeps, and the audit itself are
-public together. `docs/security.md` is the work list; finding 4 is partial and
-finding 15 remains open.
+0.9.5 is released: new icon, feedback draft, local crash note, and the audit
+from 0.9.4. The store screenshots and README clip are pushed to `main` and the
+Orion listing refreshes from them.
 
-Next is 0.9.5: duplicates first, quarantine thumbnails and Open, the scan
-measurement. Feedback and the local crash note are implemented in the working
-tree (ADR 0007). The new icon, screenshots and README clip are pushed to `main`;
-the live listing refreshes from those raw files, but the APK is still 0.9.4.
+Next is 0.9.6: duplicates first, quarantine thumbnails and Open, the scan
+measurement, then the listing-text update via the client's App Update Request.
 
 ## Build
 
@@ -113,7 +109,7 @@ action.
 
 | Channel | State |
 |---|---|
-| GitHub releases | live, 0.9.4 |
+| GitHub releases | live, 0.9.5 |
 | Orion Store | live since 2026-12-06, issue #4035 closed |
 | F-Droid | application due after 2027-03-03 |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
@@ -142,7 +138,7 @@ Ranked roughly by value:
 
 ## Next
 
-### 0.9.5 — features (next)
+### 0.9.6 — features (next)
 
 1. Duplicates first. At deck load, bucket the folder by size and SHA-256 the
    buckets with two or more files, plus any file whose size matches a kept one.
@@ -156,13 +152,9 @@ Ranked roughly by value:
 3. Measure how long the deck takes to open before adding a scan cache. If it is
    fast, fix the two real bugs instead: the X-ray does not refresh on return,
    and the deck never checks All Files Access.
-4. Feedback and a local crash note: mailto draft plus Copy behind one preview,
-   diagnostics with no filenames or paths, class-only crash trace, deleted after
-   one prompt.
-5. Push the regenerated screenshots and README clip, both captured from
-   `demo-media/` on the debug demo root. Then prepare the next submission to
-   fix the listing text (it still says "one permission" and does not mention the
-   three-day window). Do not edit the closed issue #4035.
+4. Update the Orion listing text via the client's App Update Request: "one
+   user-facing permission", the three-day window, the feedback channel. Do not
+   edit the closed issue #4035.
 
 ### Duplicates, the two kinds
 

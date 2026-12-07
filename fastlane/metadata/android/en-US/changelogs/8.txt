@@ -1,0 +1,4 @@
+- New mint icon: the bubble-and-check mark on the same mint tile.
+- Settings → Send feedback: builds a diagnostics draft for email or copying. No filenames, paths or media, and nothing is sent until you press send in your mail app.
+- After a crash, the next launch offers to send class names and stack frames only; the note is deleted once you send, copy or dismiss it.
+- X-ray header links are easier to tap.
