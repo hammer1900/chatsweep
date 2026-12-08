@@ -22,3 +22,19 @@ is fine on F-Droid and IzzyOnDroid, which is exactly why Play is not a channel
 because the mark belongs to Meta and F-Droid's policy requires trademark
 permission. Descriptive use plus a disclaimer is the same footing the existing
 WhatsAppCleaner app stands on.
+
+## Amendment — 2026-12-08
+
+IzzyOnDroid is no longer a channel: its contribution policy excludes apps
+containing AI-generated code, and parts of this codebase were produced with LLM
+assistance. The project remains GPL-3.0-or-later; the author licenses their
+contributions under that licence. That removes the "found by new users" argument above, not the
+F-Droid one. F-Droid remains the target after the project's three-month
+anniversary (2027-03-03), and no user-facing change is made for it before then:
+the GitHub release stays signed with the project key, same id, same permissions,
+same build. F-Droid signs its own build, so the uninstall-on-switch consequence
+above stands — and it now has a cost worth stating in the listing: the
+quarantine lives in app data and goes with the uninstall.
+
+Trademark correction: "WhatsApp" appears in the description, the store graphic
+and the X-ray header as descriptive text; the UI still implies no affiliation.

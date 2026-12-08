@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-07. This is the public resumption point; private
+Last verified 2026-12-08. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -44,6 +44,11 @@ plan is 0.9.6 appearance-and-copy, with duplicates-first in 0.9.7. The review,
 the things not to copy, and the two open decisions are in
 [`docs/design/2026-12-review.md`](design/2026-12-review.md).
 
+On 2026-12-08 the F-Droid path was reviewed. IzzyOnDroid is out (ADR 0005).
+F-Droid has no AI policy, but the submission is parked until after 2027-03-03;
+the app stays Orion/GitHub-first and no user-facing change is made for F-Droid
+today.
+
 The app's core loop works: scan, deck, quarantine, expiry, restore, undo,
 feedback. What remains is presentation, three known robustness gaps, and the
 duplicate ordering.
@@ -60,7 +65,17 @@ JDK 17 toolchain, SDK platform 36. Release signing is read from
 `~/.android/chatsweep-signing.properties`; without it the release build is
 unsigned, which is what F-Droid expects.
 
+F-Droid's inclusion policy rejects some pre-release toolchains. The 0.9.5
+wrapper pins a Gradle milestone; replace it with a stable 8.14.x (8.14.7 tested)
+before the next F-Droid build. Run the JVM tests and verify the unsigned release
+path.
+
 ## Release ritual
+
+Before the signed build, delete `app/build/outputs/apk/release/`. The unsigned
+release APK has the same filename as the signed one, so a stale unsigned build
+can be uploaded by the glob. After building, `apksigner verify --print-certs`
+must print `CN=ChatSweep`.
 
 ```sh
 git tag -a chatsweep-vX.Y.Z -m "ChatSweep X.Y.Z"
@@ -106,8 +121,11 @@ the photos endorse ChatSweep.
 legacy square/round mipmaps and the 512 px store icon from that source. The
 shipped mark is a mint tile (`#9BE3B8`) with the glyph in `#0F1113`.
 
-The five store screenshots and the README clip are captured from `demo-media/`
-on the debug demo root, so they contain no real media or storage numbers.
+The five `docs/images/` store screenshots and the README clip are captured from
+`demo-media/` on the debug demo root, so they contain no real media or storage
+numbers. The `fastlane` copies are older real-device captures, not the demo-root
+set; they must be replaced before any F-Droid listing uses them, and they remain
+in the public history.
 
 ## Security
 
@@ -121,8 +139,13 @@ action.
 |---|---|
 | GitHub releases | live, 0.9.5 |
 | Orion Store | live since 2026-12-06, issue #4035 closed |
-| F-Droid | application due after 2027-03-03 |
+| IzzyOnDroid | ruled out — see ADR 0005 |
+| F-Droid | parked; earliest 2027-03-03; recipe at filing |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
+
+F-Droid readiness is a background track: stable Gradle (8.14.7), clean
+`fastlane` captures, changelog discipline. No `fdroiddata` recipe, RFP or
+reproducible-build work until filing.
 
 Orion serves the five screenshots from `main/docs/images/`. Replacing those
 files is supposed to update the live listing without a request, but after the
@@ -178,6 +201,9 @@ semantics and cache clear.
    block for loading/empty/error/permission/not-found.
 7. Keep the cache clear in the expanded folder with its confirm. No red
    "Delete for good" buttons on the X-ray rows.
+
+F-Droid readiness (stable Gradle, clean `fastlane` captures, changelog
+discipline) is a separate track; it does not belong in this brief.
 
 ### 0.9.7 — features
 

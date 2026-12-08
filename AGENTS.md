@@ -16,9 +16,9 @@ in `../AGENTS.md`. They are not repeated here.
 ## Status
 
 Shipped as a signed 0.9.5 on GitHub releases. The Orion listing went live on
-2026-12-06 (issue #4035 closed); F-Droid becomes available after 2027-03-03.
-Detail, including the release ritual and channel states, is in
-[`docs/state.md`](docs/state.md).
+2026-12-06 (issue #4035 closed). IzzyOnDroid is ruled out by its AI-code policy;
+F-Droid is parked until after 2027-03-03 (ADR 0005). Detail, including the
+release ritual and channel states, is in [`docs/state.md`](docs/state.md).
 
 ## Build and verify
 
@@ -31,8 +31,9 @@ Green means 65 JVM unit tests pass. The debug APK is
 `app/build/outputs/apk/debug/chatsweep-v0.9.5-debug.apk` and carries an
 `applicationIdSuffix` of `.debug`, so it installs alongside the release.
 
-`./gradlew assembleRelease` needs the signing material below. It is slower
-(3–9 min) and only needed for a release.
+A signed `assembleRelease` needs the signing material below; without it the
+release variant is unsigned and installs nowhere. It is slower (3–9 min) and
+only needed for a release.
 
 Device-level checks (folder scanning, quarantine purge, the video player) need
 the test phone; nothing in the JVM suite covers them.
@@ -59,6 +60,11 @@ The tree must mirror WhatsApp's layout, e.g. `WhatsApp Video/Sent/`.
   means the app can never be updated, only uninstalled and reinstalled.
 
 ## Release
+
+Before the signed build, delete `app/build/outputs/apk/release/`. The unsigned
+release APK has the same filename as the signed one, so a stale unsigned build
+can be uploaded by the glob. After building, `apksigner verify --print-certs`
+must print `CN=ChatSweep`.
 
 1. Bump `versionCode` and `versionName` together in `app/build.gradle.kts`.
 2. Tag and push one tag by name; never `git push --tags`:
@@ -89,8 +95,10 @@ reference only; do not merge its tree back.
   `"apk"`. Metadata updates use the client's App Update Request (app detail →
   three dots), not a new submission. Process and JSON template:
   `../store-submission.md`.
-- **F-Droid:** application due after 2027-03-03 (three-month activity clock
-  started 2026-12-03).
+- **IzzyOnDroid:** ruled out; its policy excludes AI-generated code. See ADR
+  0005.
+- **F-Droid:** parked; earliest 2027-03-03 (three-month activity clock started
+  2026-12-03). Recipe is written at filing, not before.
 - **Google Play:** not attempted. Needs a `MANAGE_EXTERNAL_STORAGE` declaration.
 
 ## Code map
@@ -125,6 +133,13 @@ ADRs are in `docs/adr/`; domain language is in `GLOSSARY.md`.
 - The 0.9.0 first-launch scan stalled once at "Scanning…" with 0% CPU and never
   reproduced. If it happens again, add a timeout and an error state instead of
   retrying blind.
+- The signed and unsigned release outputs share
+  `chatsweep-v<version>-release.apk`. Delete `app/build/outputs/apk/release/`
+  before the signed build and verify `apksigner` prints `CN=ChatSweep`; a stale
+  unsigned APK installs nowhere.
+- `gradle-wrapper.properties` pins a Gradle milestone. F-Droid's policy
+  disallows some pre-release toolchains; use a stable 8.14.x (8.14.7 tested)
+  before the F-Droid build.
 
 ## Do not
 
