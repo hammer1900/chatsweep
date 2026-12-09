@@ -49,6 +49,11 @@ proposal, not approved; see
 [`docs/design/2026-12-session-flow.md`](design/2026-12-session-flow.md).
 0.9.6 is now the look, 0.9.7 the flow.
 
+On 2026-12-09 the landing page went live at
+<https://hammer1900.github.io/chatsweep/>, served from `main` / `docs`; the repo
+Website field points there. It is plain HTML and CSS and reuses four of the five
+store screenshots.
+
 On 2026-12-08 the F-Droid path was reviewed. IzzyOnDroid is out (ADR 0005).
 F-Droid has no AI policy, but the submission is parked until after 2027-03-03;
 the app stays Orion/GitHub-first and no user-facing change is made for F-Droid
@@ -131,6 +136,18 @@ The five `docs/images/` store screenshots and the README clip are captured from
 numbers. The `fastlane` copies are older real-device captures, not the demo-root
 set; they must be replaced before any F-Droid listing uses them, and they remain
 in the public history.
+
+### Website
+
+`docs/index.html` is the landing page, served by GitHub Pages from `main` /
+`docs` at <https://hammer1900.github.io/chatsweep/>. The repo Website field
+points there. It is plain HTML and CSS with no build step. `docs/tokens.css`
+holds the palette and the self-hosted fonts in `docs/fonts/` (OFL);
+`docs/site.css` holds the page. It reuses four of the five store screenshots.
+
+Per release, update the version, the APK size, the filename in the signature
+command, and replace the screenshots. The page is not generated from this file.
+The 2026-12 mockups are not site assets.
 
 ## Security
 
@@ -217,6 +234,8 @@ semantics and cache clear.
 9. An "Other" row for folders the scanner does not know (`AI Media`), so the
    X-ray total stays honest.
 10. Device pass on every reviewable content type, not just Video and Images.
+11. Refresh the landing page after the release: version, APK size, the filename
+    in the signature command, and the screenshots.
 
 F-Droid readiness (stable Gradle, clean `fastlane` captures, changelog
 discipline) is a separate track; it does not belong in this brief.

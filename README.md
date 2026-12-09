@@ -18,7 +18,8 @@ then lets you clear it one file at a time, without guessing.
 |---|---|---|
 | ![X-ray](docs/images/01-xray.png) | ![Deck](docs/images/02-deck-video.png) | ![Quarantine](docs/images/04-quarantine.png) |
 
-**Status:** 0.9.5, signed release on GitHub. Orion listing is live; F-Droid is
+**Status:** 0.9.5, signed release on GitHub. Website:
+<https://hammer1900.github.io/chatsweep/>. Orion listing is live; F-Droid is
 planned after 2027-03-03. Current state, build and release ritual:
 [`docs/state.md`](docs/state.md).
 
