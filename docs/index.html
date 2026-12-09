@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChatSweep: WhatsApp media cleaner for Android</title>
+<meta name="description" content="See where WhatsApp storage goes, then clear it one file at a time. Signed APK for Android 11 or newer. Offline, no ads, no analytics, one permission.">
+<link rel="canonical" href="https://hammer1900.github.io/chatsweep/">
+<meta property="og:title" content="ChatSweep: WhatsApp media cleaner for Android">
+<meta property="og:description" content="See where WhatsApp storage goes, then clear it one file at a time. Signed APK for Android 11 or newer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hammer1900.github.io/chatsweep/">
+<meta property="og:image" content="https://hammer1900.github.io/chatsweep/images/hero.png">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="container">
+    <a class="brand" href="#top" aria-label="ChatSweep home">
+      <img src="images/icon.png" width="32" height="32" alt="">
+      <span>ChatSweep</span>
+    </a>
+    <nav aria-label="Page">
+      <a href="#how">How it works</a>
+      <a href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <h1 id="hero-title">WhatsApp storage, one file at a time.</h1>
+        <p class="lead">See where the space went, then clear it without guessing.</p>
+        <div class="download">
+          <a class="btn btn-primary" href="https://github.com/hammer1900/chatsweep/releases/latest">Download the APK</a>
+          <p class="meta">
+            <span>Version <span class="measured">0.9.5</span></span>
+            <span class="measured">6.3&nbsp;MB</span>
+            <span>Android 11+</span>
+          </p>
+          <a class="text-link" href="https://github.com/hammer1900/chatsweep">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot hero-shot">
+        <img src="images/01-xray.png" width="540" height="1170" alt="ChatSweep X-ray: WhatsApp media folders ranked by size, with Video at the top." fetchpriority="high">
+      </figure>
+    </div>
+  </section>
+
+  <section class="stage" id="how" aria-labelledby="stage-1">
+    <div class="container stage-grid">
+      <div class="stage-copy">
+        <h2 id="stage-1">1. Decide one file.</h2>
+        <p>The deck opens one file at a time. Drag left to trash, right to keep.</p>
+        <p>A keep is a 90-day lease, not a promise.</p>
+      </div>
+      <figure class="shot">
+        <img src="images/02-deck-video.png" width="540" height="1170" alt="ChatSweep deck reviewing a video, with Trash, Undo and Keep." loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section class="stage stage-mirror" aria-labelledby="stage-2">
+    <div class="container stage-grid">
+      <div class="stage-copy">
+        <h2 id="stage-2">2. A trash is a move.</h2>
+        <p>The file leaves WhatsApp and waits in quarantine. Restore puts it back, any time in three days.</p>
+      </div>
+      <figure class="shot">
+        <img src="images/04-quarantine.png" width="540" height="1170" alt="ChatSweep quarantine listing trashed files with the days left and a Restore button." loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section class="stage stage-reading" aria-labelledby="stage-3">
+    <div class="container reading-grid">
+      <div class="reading-block">
+        <p class="reading-value">3 days</p>
+        <p class="reading-label">the window to undo a trash</p>
+      </div>
+      <div class="stage-copy">
+        <h2 id="stage-3">3. The window closes.</h2>
+        <p>The next app start after the window deletes it. Until then, Restore is there.</p>
+        <ol class="trail">
+          <li>
+            <h3>Moved to quarantine</h3>
+            <p>The file leaves WhatsApp, not the phone.</p>
+          </li>
+          <li>
+            <h3>Restorable</h3>
+            <p>Three days, from the Quarantine screen.</p>
+          </li>
+          <li>
+            <h3>Purged</h3>
+            <p>At the next app start. Nothing restores it.</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="limits" aria-labelledby="limits-title">
+    <div class="container">
+      <h2 id="limits-title">No chat names, no network.</h2>
+      <dl class="limit-rows">
+        <div>
+          <dt>Per-chat numbers</dt>
+          <dd>WhatsApp keeps the file-to-chat map in its private database. No root, no guess.</dd>
+        </div>
+        <div>
+          <dt>Android/data</dt>
+          <dd>Android blocks it. The message database lives there.</dd>
+        </div>
+        <div>
+          <dt>Anything leaving the phone</dt>
+          <dd>No INTERNET permission. No analytics, no accounts, no ads.</dd>
+        </div>
+        <div>
+          <dt>A quiet delete</dt>
+          <dd>A file moves only when you trash it, then waits three days.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="close" id="download" aria-labelledby="close-title">
+    <div class="container close-grid">
+      <div class="close-copy">
+        <h2 id="close-title">Take the folder back.</h2>
+        <p class="lead">Signed APK, <span class="measured">6.3&nbsp;MB</span>, Android 11 or newer.</p>
+        <a class="btn btn-outline" href="https://github.com/hammer1900/chatsweep/releases/latest">Download the APK</a>
+        <p class="small">The release is signed by CN=ChatSweep. Check it:</p>
+        <pre><code>apksigner verify --print-certs chatsweep-v0.9.5-release.apk</code></pre>
+        <a class="text-link" href="https://github.com/hammer1900/chatsweep/releases">All releases</a>
+      </div>
+      <figure class="shot">
+        <img src="images/03-deck-images.png" width="540" height="1170" alt="ChatSweep deck reviewing an image, with Trash, Undo and Keep." loading="lazy">
+      </figure>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-grid">
+    <a class="footer-brand" href="#top" aria-label="ChatSweep home">
+      <img src="images/icon.png" width="28" height="28" alt="">
+      <span>ChatSweep</span>
+    </a>
+    <div>
+      <p class="colophon">A WhatsApp media cleaner for Android. Version 0.9.5, GPL-3.0-or-later. Not affiliated with WhatsApp or Meta.</p>
+      <nav aria-label="Footer">
+        <a href="https://github.com/hammer1900/chatsweep">Source</a>
+        <a href="https://github.com/hammer1900/chatsweep/releases">Releases</a>
+        <a href="https://github.com/hammer1900/chatsweep/blob/main/docs/privacy.md">Privacy</a>
+        <a href="https://github.com/hammer1900/chatsweep/blob/main/LICENSE">Licence</a>
+        <a href="https://github.com/hammer1900/chatsweep/issues">Feedback</a>
+        <a href="https://github.com/hammer1900/unhook">unhook</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
