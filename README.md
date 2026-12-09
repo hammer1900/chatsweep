@@ -48,10 +48,10 @@ the Revisit pile, oldest first, so the archive stays honest without nagging you.
 
 ## Feedback
 
-Use **Settings → Send feedback** in the app, or write to
-[ali84908@gmail.com](mailto:ali84908@gmail.com). The draft is prefilled with app
-version, Android version, device model and folder counts — no filenames, paths
-or media. You see and edit it before sending.
+Use **Settings → Send feedback** in the app, or open an issue at
+[github.com/hammer1900/chatsweep/issues](https://github.com/hammer1900/chatsweep/issues).
+The draft is prefilled with app version, Android version, device model and
+folder counts — no filenames, paths or media. You see and edit it before sending.
 - Touch `Android/data`.
 
 ## Building

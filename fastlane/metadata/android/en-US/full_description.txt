@@ -20,7 +20,7 @@ HONEST LIMITS
 - No analytics, no accounts, and no internet permission. Your files stay on the device; feedback is a draft your mail app sends only when you press send.
 
 FEEDBACK
-Settings → Send feedback builds a draft to ali84908@gmail.com with app version, device model and folder counts. No filenames, no paths, no media. You see and edit it before sending.
+Settings → Send feedback builds a draft with app version, device model and folder counts. No filenames, no paths, no media. You see and edit it before sending.
 
 PERMISSIONS
 All Files Access is required to read WhatsApp's media directory. Without it the app can show nothing, because WhatsApp writes into Android/media, which the media scanner deliberately skips.

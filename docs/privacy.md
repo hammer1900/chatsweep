@@ -17,4 +17,5 @@
 - **Uninstall or clear data deletes the quarantine**, because it lives in the
   app's storage. The files were already removed from WhatsApp.
 
-Contact: ali84908@gmail.com.
+Contact: open an issue at
+<https://github.com/hammer1900/chatsweep/issues>.
