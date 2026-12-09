@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-08. This is the public resumption point; private
+Last verified 2026-12-09. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -39,10 +39,15 @@ be filed through the store client, because the listing keeps serving the cached
 images.
 
 On 2026-12-07 we reviewed Claude's redesign and the screens it generated. The
-review recommends the direction; the mockups are not a build spec. The working
-plan is 0.9.6 appearance-and-copy, with duplicates-first in 0.9.7. The review,
+review recommends the direction; the mockups are not a build spec. The review,
 the things not to copy, and the two open decisions are in
 [`docs/design/2026-12-review.md`](design/2026-12-review.md).
+
+On 2026-12-09 we settled the session-flow proposal: tap a content type, choose
+Oldest / Largest / Exact copies, prepare only that mode, then review. It is a
+proposal, not approved; see
+[`docs/design/2026-12-session-flow.md`](design/2026-12-session-flow.md).
+0.9.6 is now the look, 0.9.7 the flow.
 
 On 2026-12-08 the F-Droid path was reviewed. IzzyOnDroid is out (ADR 0005).
 F-Droid has no AI policy, but the submission is parked until after 2027-03-03;
@@ -50,8 +55,8 @@ the app stays Orion/GitHub-first and no user-facing change is made for F-Droid
 today.
 
 The app's core loop works: scan, deck, quarantine, expiry, restore, undo,
-feedback. What remains is presentation, three known robustness gaps, and the
-duplicate ordering.
+feedback. What remains is presentation, the session flow, three known
+robustness gaps, and the exact-copy mode.
 
 ## Build
 
@@ -171,24 +176,29 @@ Orion mechanics and the submission JSON template live in `../store-submission.md
 Ranked roughly by value:
 
 1. An "Other" row in the X-ray when the known folders do not add up to the
-   directory total.
+   directory total. `AI Media` / `WhatsApp AI Media` are on the reference device
+   and are not in the scanner.
 2. All Files Access: fixed 2026-12-07 (`0972294`). A cold launch is gated by
    the X-ray; the deck now shows a permission state instead of a false "caught
    up", and the X-ray re-reads the grant on resume. Ships in 0.9.6.
-3. Internationalisation: strings are still hardcoded in Kotlin.
-4. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
-5. Decide deliberately about Google Play, rather than drifting into it.
+3. Device pass for every reviewable content type, not just Video and Images.
+   Untested: Documents, Audio, Voice notes, Video notes, GIFs, Stickers,
+   Wallpaper, Profile photos. The debug root can hold one dummy file per folder.
+4. Internationalisation: strings are still hardcoded in Kotlin.
+5. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
+6. Decide deliberately about Google Play, rather than drifting into it.
 
 ## Next
 
-### 0.9.6 — appearance and copy (next)
+### 0.9.6 — the look (next)
 
 Not started. It needs a build brief and the two grills required before a
 non-trivial change, and the two decisions in the review closed first: restore
 semantics and cache clear.
 
-1. Tokens: `#FF8A80` for the danger outline (the label already uses it), stop
-   using `#6F7975` for text (4.2:1), keep the neutral outline.
+1. Tokens: `#FF8A80` for the danger outline (the label already uses it). Keep
+   `#A7B0AC` for muted text; the mock's `#6F7975` was 4.2:1 and must not be
+   copied. Keep the neutral outline.
 2. First run / "How it works": keep, trash, three days, privacy line. Shown
    once, reachable from Settings.
 3. Deck: size as the focal point, caption under the print, 4 dp position bar,
@@ -196,36 +206,61 @@ semantics and cache clear.
 4. Session summary: one hero reclaimable number, a bytes bar that does not mix
    kept bytes into reclaimable, receipt rows.
 5. Quarantine: rows first with days left, purge docked and labelled with the
-   deletion, restore returns to New. Thumbnails wait for 0.9.7.
+   deletion, restore returns to New. Thumbnails wait for 0.9.8.
 6. Plurals ("1 file"), TalkBack labels on cards and rows, insets, and one shared
    block for loading/empty/error/permission/not-found.
 7. Keep the cache clear in the expanded folder with its confirm. No red
    "Delete for good" buttons on the X-ray rows.
+8. Video ghost: hide the player surface on every card change and show it only
+   on play; `setKeepContentOnPlayerReset(false)`. The old frame currently leaks
+   through the cleared poster on video cards.
+9. An "Other" row for folders the scanner does not know (`AI Media`), so the
+   X-ray total stays honest.
+10. Device pass on every reviewable content type, not just Video and Images.
 
 F-Droid readiness (stable Gradle, clean `fastlane` captures, changelog
 discipline) is a separate track; it does not belong in this brief.
 
-### 0.9.7 — features
+### 0.9.7 — the session flow
 
-1. Duplicates first. At deck load, bucket the folder by size and SHA-256 the
-   buckets with two or more files, plus any file whose size matches a kept one.
-   Exact duplicates sort ahead of the rest within the New pile, oldest first, so
-   the extra copies are the ones proposed for trashing. Cache hashes by
-   path + size + modified time. No groups screen, no bulk action; ADR 0004 needs
-   an amendment that allows an exact-duplicate priority, not a finder.
-2. Quarantine thumbnails and an Open action. Open hands the file to the user's
+Proposal in [`docs/design/2026-12-session-flow.md`](design/2026-12-session-flow.md).
+Not approved; needs a brief and the two grills.
+
+1. Chooser before the deck: Oldest first / Largest first / Exact copies. No
+   per-mode counts; remember the last choice. Applies at session start; no
+   mode switch inside the deck.
+2. Preparation for the chosen mode only: reading is indeterminate; sorting is
+   instant and gets no fake phase; Exact copies gets a determinate, cancelable
+   hash progress. Reuse the read and hashes if the user backs out.
+3. Exact copies is a filtered queue within the content type, not an ordering on
+   top of the other modes. The duplicate badge stays a passive hint in all
+   modes. Cross-type duplicates are out; the badge covers the card case.
+4. ADR 0004 amendment: an exact-copy priority as a filtered mode, not a finder,
+   groups screen or bulk action.
+5. Measure deck open and hash time before adding a scan cache.
+
+Sent first is not in this release: a sent file is a copy, but the original may
+not exist, may be re-encoded, or may have come from another device. It waits for
+the local-copy pipeline below.
+
+### 0.9.8 — after the flow
+
+1. Quarantine thumbnails and an Open action. Open hands the file to the user's
    chosen app, which covers documents; there is no in-app document viewer.
    Virtualise the list before adding thumbnails.
-3. Per-section Review, if wanted: the deck currently takes a media folder, not a
-   section, so this needs a queue filter, its own counts and its own Done state.
-4. Measure how long the deck takes to open before adding a scan cache. If it is
-   fast, fix the two known bugs instead (see Open work).
+2. Per-section Review, if wanted: the deck takes a content type, not a section,
+   so this needs a queue filter, its own counts and its own Done state.
+3. Cross-type duplicate sessions, if wanted: a different queue mixing types.
+4. Sent first, only after the local-copy pipeline: MediaStore query outside the
+   WhatsApp tree, size prefilter, SHA-256, "Original on this phone" or "No exact
+   copy found". Even then, exact matches only; a missing match is not proof.
 
 ### Duplicates, the two kinds
 
 - **Within WhatsApp**: exact byte-identical copies, found by size bucket plus
-  SHA-256. Detected before review, surfaced first, named on the card, trashed
-  one at a time. This is the 0.9.7 item above.
+  SHA-256. On demand as the **Exact copies** mode: a filtered queue within the
+  content type, named on the card, trashed one at a time. The badge stays a
+  passive hint in every mode. This is the 0.9.7 item above.
 - **WhatsApp against local storage**: a MediaStore query outside the WhatsApp
   tree, size prefilter, then SHA-256. Shown on the card as "Identical copy:
   <path>" — a hint, never an automatic trash. When there is no local copy,
@@ -247,15 +282,18 @@ Exact-hash matching therefore covers documents and forwarded files, not ordinary
 gallery sends. That is why Save to phone comes first, and why perceptual
 matching needs its own decision.
 
-### After the features release
+### Later
 
 1. Save to phone: copy a WhatsApp file into the gallery and index it, so the
    WhatsApp copy can be trashed safely. Works without any matching.
 2. Identical copy on this phone: MediaStore size prefilter, then SHA-256, shown
    as a hint. Exact bytes only.
-3. Perceptual matching for re-encoded media: only with its own ADR, a measured
+3. Sent first, only after 2: the order implies the original exists, and only the
+   local-copy check can say whether an exact copy was found. A missing match is
+   not proof.
+4. Perceptual matching for re-encoded media: only with its own ADR, a measured
    case for it, and a false-positive policy.
-4. Cross-storage scanning at all needs its own ADR; ADR 0003 scopes the app to
+5. Cross-storage scanning at all needs its own ADR; ADR 0003 scopes the app to
    WhatsApp media.
 
 Not building: an in-app document viewer or PDF renderer. Open-with is the
@@ -263,6 +301,7 @@ honest answer, and Android has no general document renderer.
 
 ## Not planned
 
-- Per-chat numbers. The message database is unreachable without root.
+- Per-chat, per-group or per-community numbers. The message database is
+  unreachable without root; the media tree carries no chat identity.
 - `Android/data` access.
 - Shizuku. It runs as `shell` and does not unlock anything this app needs.
