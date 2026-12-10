@@ -20,6 +20,22 @@ Shipped as a signed 0.9.5 on GitHub releases. The Orion listing went live on
 F-Droid is parked until after 2027-03-03 (ADR 0005). Detail, including the
 release ritual and channel states, is in [`docs/state.md`](docs/state.md).
 
+## Grill policy
+
+- User instruction 2026-12-10, overrides `../AGENTS.md` sub-agent default for
+  this app: no local grill agents. Two web-only grillers — Qwen
+  (domain/UX/scope) and DeepSeek (build/Android-mechanics). Prompts are
+  dropped in chat, self-contained (they have no repo access: same context
+  block, per-agent job card); the user couriers prompts and pastes answers
+  back. Run only when the user explicitly asks.
+- The local skill's moves live in the prompt template, not in agents: ask the
+  whole frontier in one round, recommendations in ❓/➡️ form worded so "yes"
+  accepts, facts verified locally against the repo (never taken from the web
+  on faith), decisions left to the user. The rounds loop runs here: prompt →
+  pasted answers → local reconcile (keep what's solid, push back with
+  evidence) → decisions recorded in `docs/state.md` (+ glossary/ADRs as
+  touched) → next round. All local work and all building stays here.
+
 ## Build and verify
 
 ```sh
