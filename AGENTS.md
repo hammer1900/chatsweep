@@ -22,8 +22,8 @@ release ritual and channel states, is in [`docs/state.md`](docs/state.md).
 
 ## Grill policy
 
-- User instruction 2026-12-10, overrides `../AGENTS.md` sub-agent default for
-  this app: no local grill agents. Two web-only grillers — Qwen
+- Per `../AGENTS.md` (user instruction 2026-12-10): no local grill agents.
+  Two web-only grillers — Qwen
   (domain/UX/scope) and DeepSeek (build/Android-mechanics). Prompts are
   dropped in chat, self-contained (they have no repo access: same context
   block, per-agent job card); the user couriers prompts and pastes answers
