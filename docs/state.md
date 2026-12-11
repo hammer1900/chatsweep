@@ -17,14 +17,14 @@ network access. Media3 merges two normal permissions; no `INTERNET`.
 
 | | |
 |---|---|
-| Version | 0.9.5, `versionCode` 8 |
-| Tag | `chatsweep-v0.9.5` |
-| APK | 6.3 MB, signed `CN=ChatSweep` |
+| Version | 0.9.6, `versionCode` 9 |
+| Tag | `chatsweep-v0.9.6` |
+| APK | 6.5 MB, signed `CN=ChatSweep` |
 | Releases | <https://github.com/hammer1900/chatsweep/releases> |
-| Tests | 65 JVM unit tests |
-| Code | ~3,400 lines, package `com.cleansweep.whatsapp` |
+| Tests | 79 JVM unit tests |
+| Code | ~4,700 lines, package `com.cleansweep.whatsapp` |
 
-0.9.0 and 0.9.1 were published and retired; 0.9.2 through 0.9.5 remain.
+0.9.0 and 0.9.1 were published and retired; 0.9.2 through 0.9.6 remain.
 
 The package name and internal namespace still say `cleansweep` on purpose: 0.9.x
 already shipped under them, and changing the application id would orphan
@@ -32,10 +32,11 @@ installs. Display name, README and store listings say ChatSweep.
 
 ## Where we are
 
-0.9.5 is released: new icon, feedback draft, local crash note, and the audit
-from 0.9.4. The store screenshots and README clip are pushed to `main`. The
-description update was applied on 2026-12-07; the screenshot update is still to
-be filed through the store client, because the listing keeps serving the cached
+0.9.6 is released (2026-12-11): the look, first run, honest totals, decimal
+units, the expiry trigger fix and the audit from 0.9.5. The store screenshots
+and README clip are pushed to `main`. The Orion description was updated on
+2026-12-07 for 0.9.5; the 0.9.6 metadata and screenshot update is still to be
+filed through the store client, because the listing keeps serving cached
 images.
 
 On 2026-12-07 we reviewed Claude's redesign and the screens it generated. The
@@ -56,7 +57,7 @@ overruled and why. The two open decisions are closed (restore returns to New;
 cache clear stays irreversible), the glossary now allows "Delete for good",
 and ADR 0006 now sweeps on the X-ray's foreground as well as at process start.
 
-0.9.6 is built: `versionCode` 9, 79 JVM tests, 6.5 MB signed
+0.9.6 shipped: `versionCode` 9, 79 JVM tests, 6.5 MB signed
 (`CN=ChatSweep`), every manifest component fully qualified. The device pass ran
 on the reference phone (Android 13): all ten reviewable content types open, a
 file moves through trash → quarantine → restore, a manual purge reports the
@@ -77,12 +78,11 @@ off-screen at 200 %.
 
 The X-ray and deck now share the debug root: when the X-ray runs on a demo
 tree, Review forwards the same root, so the two screens can never report
-different media. The demo tree used for these checks is on the reference phone
-at `/sdcard/Movies/ChatSweepTest`; it is not in the repository and can be
-deleted.
+different media. The demo tree used for these checks has been deleted from the
+reference phone.
 
-It is **not tagged or pushed**. Pushing needs the user's approval, and the
-release commit carries the README and landing-page numbers.
+It was tagged and released on 2026-12-11: `chatsweep-v0.9.6`, APK 6,544,824
+bytes, `CN=ChatSweep`. The tag is immutable; anything after it ships as 0.9.7.
 
 X-ray ordering is explicit: known folders rank by size, and Other is always
 last. It is not reviewable, so leading with it read like a bug (user decision
@@ -157,7 +157,8 @@ a new patch; never re-tag, delete a tag, or edit a release.
 
 ## Structure
 
-- `ChatSweepApp` — process start; runs the quarantine expiry sweep.
+- `ChatSweepApp` — process start and every foreground entry; runs the
+  quarantine expiry sweep (30 s throttle).
 - `XrayActivity` — Compose X-ray: folder sizes, received / sent / private split.
 - `deck/` — one file at a time, oldest first; Views plus a Media3 player;
   `SessionTally` feeds the Done summary.
@@ -214,7 +215,7 @@ action.
 
 | Channel | State |
 |---|---|
-| GitHub releases | live, 0.9.5 |
+| GitHub releases | live, 0.9.6 |
 | Orion Store | live since 2026-12-06, issue #4035 closed |
 | IzzyOnDroid | ruled out — see ADR 0005 |
 | F-Droid | parked; earliest 2027-03-03; recipe at filing |
@@ -262,7 +263,7 @@ Ranked roughly by value:
 
 ## Next
 
-### 0.9.6 — the look (next)
+### 0.9.6 — the look (shipped 2026-12-11)
 
 Brief written and grilled 2026-12-11:
 [`docs/design/2026-12-build-brief-0.9.6.md`](design/2026-12-build-brief-0.9.6.md).
