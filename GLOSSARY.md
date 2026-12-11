@@ -46,6 +46,8 @@ _Avoid_: storage permission, full access
 **Reclaimable**:
 Bytes that a confirmed action would free but has not freed yet, because the
 files are still on the device.
+Say what it is scoped to: *this session* in the deck summary, *in quarantine*
+on the deck footer. The two are different sums.
 _Avoid_: freed, saved, recovered
 
 **Freed**:
@@ -62,7 +64,8 @@ _Avoid_: trash, bin, holding area, backup
 **Purge**:
 Permanent removal of files from quarantine. The red button does it now; the
 three-day expiry does it at the next app start.
-_Avoid_: empty trash, delete forever, clean
+The button says *Delete for good*; "purge" stays the code and domain word.
+_Avoid_: empty trash, clean
 
 **X-ray**:
 The screen that ranks media folders by size. It never touches WhatsApp media;

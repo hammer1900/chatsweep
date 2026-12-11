@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-09. This is the public resumption point; private
+Last verified 2026-12-11. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -48,6 +48,14 @@ Oldest / Largest / Exact copies, prepare only that mode, then review. It is a
 proposal, not approved; see
 [`docs/design/2026-12-session-flow.md`](design/2026-12-session-flow.md).
 0.9.6 is now the look, 0.9.7 the flow.
+
+On 2026-12-11 the 0.9.6 brief was written and both grills ran against it:
+[`docs/design/2026-12-build-brief-0.9.6.md`](design/2026-12-build-brief-0.9.6.md).
+The brief integrates what survived; the appendix records the findings that were
+overruled and why. The two open decisions are closed (restore returns to New;
+cache clear stays irreversible), the glossary now allows "Delete for good",
+and ADR 0006 now sweeps on the X-ray's foreground as well as at process start.
+0.9.6 is ready to build.
 
 On 2026-12-09 the landing page went live at
 <https://hammer1900.github.io/chatsweep/>, served from `main` / `docs`; the repo
@@ -209,9 +217,10 @@ Ranked roughly by value:
 
 ### 0.9.6 — the look (next)
 
-Not started. It needs a build brief and the two grills required before a
-non-trivial change, and the two decisions in the review closed first: restore
-semantics and cache clear.
+Brief written and grilled 2026-12-11:
+[`docs/design/2026-12-build-brief-0.9.6.md`](design/2026-12-build-brief-0.9.6.md).
+Build from the brief, not from this list; the list is the shape, the brief is
+the spec.
 
 1. Tokens: `#FF8A80` for the danger outline (the label already uses it). Keep
    `#A7B0AC` for muted text; the mock's `#6F7975` was 4.2:1 and must not be
@@ -234,7 +243,17 @@ semantics and cache clear.
 9. An "Other" row for folders the scanner does not know (`AI Media`), so the
    X-ray total stays honest.
 10. Device pass on every reviewable content type, not just Video and Images.
-11. Refresh the landing page after the release: version, APK size, the filename
+11. Units: the X-ray (and every other size label) divides by 1024 but prints
+    "GB"/"MB", while Android Settings, Play Store and other cleaners divide by
+    1000. On the reference device the same media read 5.02 GB here and
+    5.39 GB there, and every row converts exactly (2.76 GiB is 2.96 GB,
+    1.85 GiB is 1.99 GB, 303.5 MiB is 318 MB). Same bytes, mislabelled unit.
+    Recommendation: switch the formatter to 1000 so we agree with Settings and
+    no longer look like we disagree with other apps; the alternative is to keep
+    1024 and relabel GiB/MiB. Display only — no scan, storage or decision logic
+    changes, and file counts are unaffected. Confirmed decimal in the 0.9.6
+    brief.
+12. Refresh the landing page after the release: version, APK size, the filename
     in the signature command, and the screenshots.
 
 F-Droid readiness (stable Gradle, clean `fastlane` captures, changelog
