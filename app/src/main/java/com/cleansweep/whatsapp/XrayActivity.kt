@@ -116,6 +116,7 @@ class XrayActivity : ComponentActivity() {
             null
         }
         val mediaRoot = resolveMediaRoot()
+        val rootOverride = if (isDebuggable()) intent?.getStringExtra(EXTRA_ROOT) else null
         setContent {
             ChatSweepTheme {
                 Surface(
@@ -124,6 +125,7 @@ class XrayActivity : ComponentActivity() {
                 ) {
                     XrayScreen(
                         mediaRoot = mediaRoot,
+                        rootOverride = rootOverride,
                         permissionEpoch = permissionEpoch,
                         onOpenSettings = {
                             val app = Intent(
@@ -170,6 +172,7 @@ class XrayActivity : ComponentActivity() {
 @Composable
 private fun XrayScreen(
     mediaRoot: File,
+    rootOverride: String?,
     permissionEpoch: Int,
     onOpenSettings: () -> Unit,
     crash: CrashReport?,
@@ -382,10 +385,10 @@ private fun XrayScreen(
                 isClearing = clearing == t.folder,
                 onToggle = { expanded = if (expanded == t.folder) null else t.folder },
                 onReview = {
-                    context.startActivity(
-                        Intent(context, DeckActivity::class.java)
-                            .putExtra("folder", t.folder.name)
-                    )
+                    val deck = Intent(context, DeckActivity::class.java)
+                        .putExtra("folder", t.folder.name)
+                    rootOverride?.let { deck.putExtra("root", it) }
+                    context.startActivity(deck)
                 },
                 onClear = { pendingClear = t }
             )

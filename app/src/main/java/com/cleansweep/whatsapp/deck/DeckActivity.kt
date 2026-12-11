@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
@@ -120,7 +121,6 @@ class DeckActivity : Activity() {
     private val history = ArrayDeque<HistoryEntry>()
 
     private lateinit var header: TextView
-    private lateinit var counter: TextView
     private lateinit var caption: LinearLayout
     private lateinit var sizeLabel: TextView
     private lateinit var metaLabel: TextView
@@ -141,7 +141,9 @@ class DeckActivity : Activity() {
     private lateinit var seekBar: SeekBar
     private lateinit var timeText: TextView
     private val ticker = Handler(Looper.getMainLooper())
-    private lateinit var undoButton: Button
+    private lateinit var undoButton: LinearLayout
+    private lateinit var undoLabel: TextView
+    private lateinit var undoCount: TextView
     private lateinit var trashButton: Button
     private lateinit var keepButton: Button
     private lateinit var emptyButton: Button
@@ -206,7 +208,7 @@ class DeckActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 24, 28, 12)
+            setPadding(dp(16), dp(24), dp(16), dp(12))
             setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
@@ -214,15 +216,24 @@ class DeckActivity : Activity() {
             textSize = 12f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.parseColor(ViewStyle.MUTED))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        counter = TextView(this).apply {
-            textSize = 12f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor(ViewStyle.MUTED))
+        doneButton = ViewStyle.button(this, "Done", ViewStyle.Kind.NEUTRAL) { endSession() }.apply {
+            isEnabled = false
         }
-        val headerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         headerRow.addView(header, weight(1f))
-        headerRow.addView(counter)
+        headerRow.addView(
+            doneButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(12) }
+        )
         root.addView(headerRow)
         header.text = "Scanning ${folder.label}…"
 
@@ -233,17 +244,12 @@ class DeckActivity : Activity() {
         newTab = tabView().apply { setOnClickListener { switchTo(Pile.NEW) } }
         tabs.addView(newTab)
         revisitTab = tabView().apply { setOnClickListener { switchTo(Pile.REVISIT) } }
-        tabs.addView(revisitTab)
-        tabs.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        doneButton = ViewStyle.button(this, "Done", ViewStyle.Kind.NEUTRAL) { endSession() }.apply {
-            isEnabled = false
-        }
         tabs.addView(
-            doneButton,
+            revisitTab,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { marginStart = dp(28) }
         )
         root.addView(tabs)
 
@@ -401,15 +407,55 @@ class DeckActivity : Activity() {
         root.addView(transport)
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+
         trashButton = ViewStyle.button(this, "Trash", ViewStyle.Kind.DANGER_OUTLINE) {
             animateOut(-1)
+        }.apply {
+            minHeight = dockMinHeight()
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = ViewStyle.outline(ViewStyle.DANGER, 24f)
+            setTextColor(Color.parseColor(ViewStyle.DANGER_TEXT))
+            textSize = 15f
         }
-        buttons.addView(trashButton, weight(2f, endMargin = 8))
-        undoButton = ViewStyle.button(this, "Undo", ViewStyle.Kind.NEUTRAL) { undo() }
+        buttons.addView(trashButton, weight(1f, endMargin = 8))
+
+        // The count gets its own line. An inline "Undo · 3" cannot survive 200%
+        // font scale in this column, and a corner badge collides with the label.
+        undoButton = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = dockUndoOutline()
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dockMinHeight()
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { undo() }
+        }
+        undoLabel = TextView(this).apply {
+            text = "Undo"
+            textSize = 15f
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            gravity = Gravity.CENTER
+        }
+        undoCount = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        undoButton.addView(undoLabel)
+        undoButton.addView(undoCount)
         undoButton.isEnabled = false
         buttons.addView(undoButton, weight(1f, endMargin = 8))
+
         keepButton = ViewStyle.button(this, "Keep", ViewStyle.Kind.PRIMARY) { animateOut(1) }
-        buttons.addView(keepButton, weight(2f))
+            .apply {
+                minHeight = dockMinHeight()
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = ViewStyle.background(ViewStyle.PRIMARY, 24f)
+                textSize = 15f
+            }
+        buttons.addView(keepButton, weight(1f))
         root.addView(buttons)
 
         emptyButton = ViewStyle.button(this, "Back to X-ray", ViewStyle.Kind.NEUTRAL) { finish() }
@@ -612,11 +658,11 @@ class DeckActivity : Activity() {
         }
 
         header.text = "${folder.label} · ${sectionLabel(current.section)}"
-        counter.text = "${currentIndex() + 1} / ${currentList().size}"
         caption.visibility = View.VISIBLE
         positionBar.visibility = View.VISIBLE
         sizeLabel.text = Bytes.format(current.sizeBytes)
-        metaLabel.text = stamp(current.modifiedAt)
+        metaLabel.text =
+            "${stamp(current.modifiedAt)} · ${currentIndex() + 1} / ${currentList().size}"
         updatePosition()
 
         duplicateHint.visibility = View.GONE
@@ -640,7 +686,6 @@ class DeckActivity : Activity() {
 
     private fun showEmpty() {
         header.text = if (folder.label.isEmpty()) "Done" else "Nothing left in ${folder.label}"
-        counter.text = ""
         caption.visibility = View.GONE
         positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
@@ -672,7 +717,6 @@ class DeckActivity : Activity() {
         clearPlayer()
         resetCard()
         header.text = "All Files Access is off"
-        counter.text = ""
         caption.visibility = View.GONE
         positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
@@ -1326,6 +1370,23 @@ class DeckActivity : Activity() {
     // ------------------------------------------------------------------ helpers
 
     /** Position in the current pile; the bar is hidden by the empty states. */
+    /** 64 dp normally, taller for the two-line Undo at large font scale. */
+    private fun dockMinHeight(): Int =
+        if (resources.configuration.fontScale >= 1.5f) dp(84) else dp(64)
+
+    /** Undo is a quieter control: 1 dp muted stroke at 45%, not the danger outline. */
+    private fun dockUndoOutline(): GradientDrawable {
+        val color = Color.parseColor(ViewStyle.MUTED)
+        val faint = Color.argb(
+            115, Color.red(color), Color.green(color), Color.blue(color)
+        )
+        return GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(maxOf(1, dp(1)), faint)
+            cornerRadius = dp(24).toFloat()
+        }
+    }
+
     private fun updatePosition() {
         val total = currentList().size
         val fraction = if (total == 0) {
@@ -1345,7 +1406,8 @@ class DeckActivity : Activity() {
         val reclaimable = quarantine.entries().sumOf { it.sizeBytes }
         footer.text = "${Bytes.format(reclaimable)} reclaimable in quarantine"
 
-        undoButton.text = "Undo"
+        undoCount.text = if (history.size > 99) "99+" else "${history.size}"
+        undoCount.visibility = if (history.isEmpty()) View.GONE else View.VISIBLE
         val action = when (history.lastOrNull()) {
             is HistoryEntry.Kept -> "Undo keep"
             is HistoryEntry.Trashed -> "Undo trash"
@@ -1355,6 +1417,7 @@ class DeckActivity : Activity() {
             if (history.isEmpty()) action else "$action, ${history.size} decisions"
         val hasCard = !loading && !noAccess && currentIndex() < currentList().size
         undoButton.isEnabled = !noAccess && !animating && !undoing && history.isNotEmpty()
+        undoButton.isClickable = undoButton.isEnabled
         trashButton.isEnabled = hasCard && !undoing
         keepButton.isEnabled = hasCard && !undoing
         doneButton.isEnabled = !loading && !undoing

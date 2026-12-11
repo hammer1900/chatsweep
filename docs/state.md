@@ -63,10 +63,21 @@ file moves through trash → quarantine → restore, a manual purge reports the
 freed bytes, the summary renders, the video surface does not leak between
 cards, Other expands to the unknown directory, and the cache marker shows.
 
-The deck dock (Trash / Undo / Keep) is **parked**: the 2:1:2 layout leaves the
-middle column too narrow for a count, and the badge alternative looked worse.
-It ships as plain labels with the undo count in the accessibility label; the
-visual design goes to the next Qwen grill. It is not a release blocker.
+The deck dock follows Qwen's Option A (2026-12-11): equal thirds (1:1:1), 16 dp
+side margins, 64 dp row (84 dp at font scale >= 1.5), 24 dp radius. Undo stacks
+its count under the label, so the count never wraps or collides; the label
+stays 15 sp. Trash keeps the 1.5 dp danger outline, Keep the mint fill, and
+Undo gets a softer 1 dp muted stroke. A 200 % font pass on the reference phone
+showed no wrap or clipping in the dock (tested with a one-digit count; the
+three-digit width is well inside the column). `Done` moved to the header and
+the position (`3 / 41`) into the caption, because the tabs row pushed `Done`
+off-screen at 200 %.
+
+The X-ray and deck now share the debug root: when the X-ray runs on a demo
+tree, Review forwards the same root, so the two screens can never report
+different media. The demo tree used for these checks is on the reference phone
+at `/sdcard/Movies/ChatSweepTest`; it is not in the repository and can be
+deleted.
 
 It is **not tagged or pushed**. Pushing needs the user's approval, and the
 release commit carries the README and landing-page numbers.
