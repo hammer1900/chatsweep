@@ -245,18 +245,24 @@ class QuarantineActivity : Activity() {
             return
         }
         val bytes = entries.sumOf { it.sizeBytes } + orphans.sumOf { it.length() }
+        val message = if (count == 1) {
+            "It leaves the phone now, even though it still has days left. " +
+                "${Bytes.format(bytes)} is reclaimable. This is the only " +
+                "irreversible action on your media."
+        } else {
+            "All ${Plurals.files(count)} leave the phone now, even though they " +
+                "still have days left. ${Bytes.format(bytes)} is reclaimable. " +
+                "This is the only irreversible action on your media."
+        }
+
         android.app.AlertDialog.Builder(this)
             .setTitle("Delete ${Plurals.files(count)} for good?")
-            .setMessage(
-                "All ${Plurals.files(count)} leave the phone, including ones with days left. " +
-                    "${Bytes.format(bytes)} is reclaimable now. This is the only " +
-                    "irreversible action on your media."
-            )
+            .setMessage(message)
             .setPositiveButton("Delete") { _, _ ->
-                val before = quarantine.entries().sumOf { it.sizeBytes } +
+                val before = existingEntries().sumOf { it.sizeBytes } +
                     quarantine.orphans().sumOf { it.length() }
                 quarantine.purgeAll()
-                val after = quarantine.entries().sumOf { it.sizeBytes } +
+                val after = existingEntries().sumOf { it.sizeBytes } +
                     quarantine.orphans().sumOf { it.length() }
                 val freed = (before - after).coerceAtLeast(0)
                 render()
@@ -284,6 +290,13 @@ class QuarantineActivity : Activity() {
             "Nothing to delete"
         } else {
             "Delete ${Plurals.files(deletable)} for good"
+        }
+        if (deletable == 0) {
+            purgeButton.background = ViewStyle.outline("#3A4245")
+            purgeButton.setTextColor(Color.parseColor(ViewStyle.MUTED))
+        } else {
+            purgeButton.background = ViewStyle.background(ViewStyle.DANGER)
+            purgeButton.setTextColor(Color.WHITE)
         }
         purgeCaption.text = if (deletable == 0) {
             ""

@@ -344,7 +344,10 @@ class DeckActivity : Activity() {
             background = ViewStyle.background(ViewStyle.SURFACE_VARIANT, 2f)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(4)
-            ).apply { topMargin = dp(10) }
+            ).apply {
+                topMargin = dp(10)
+                bottomMargin = dp(12)
+            }
         }
         positionFill = View(this).apply {
             background = ViewStyle.background(ViewStyle.PRIMARY, 2f)
@@ -641,6 +644,9 @@ class DeckActivity : Activity() {
         caption.visibility = View.GONE
         positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
+        transport.visibility = View.GONE
+        playerMessage.visibility = View.GONE
+        clearPlayer()
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
         placeholder.text = StateCopy.EMPTY
@@ -670,6 +676,8 @@ class DeckActivity : Activity() {
         caption.visibility = View.GONE
         positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
+        transport.visibility = View.GONE
+        playerMessage.visibility = View.GONE
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
         placeholder.text = StateCopy.PERMISSION
@@ -1337,20 +1345,24 @@ class DeckActivity : Activity() {
         val reclaimable = quarantine.entries().sumOf { it.sizeBytes }
         footer.text = "${Bytes.format(reclaimable)} reclaimable in quarantine"
 
-        undoButton.text = when {
-            history.isEmpty() -> "Undo"
-            history.size > 99 -> "Undo · 99+"
-            else -> "Undo · ${history.size}"
-        }
-        undoButton.contentDescription = when (history.lastOrNull()) {
+        undoButton.text = "Undo"
+        val action = when (history.lastOrNull()) {
             is HistoryEntry.Kept -> "Undo keep"
             is HistoryEntry.Trashed -> "Undo trash"
             null -> "Undo"
         }
+        undoButton.contentDescription =
+            if (history.isEmpty()) action else "$action, ${history.size} decisions"
+        val hasCard = !loading && !noAccess && currentIndex() < currentList().size
         undoButton.isEnabled = !noAccess && !animating && !undoing && history.isNotEmpty()
-        trashButton.isEnabled = !noAccess && !undoing
-        keepButton.isEnabled = !noAccess && !undoing
+        trashButton.isEnabled = hasCard && !undoing
+        keepButton.isEnabled = hasCard && !undoing
         doneButton.isEnabled = !loading && !undoing
+
+        // A control that cannot act must not look like it can.
+        trashButton.alpha = if (trashButton.isEnabled) 1f else 0.35f
+        keepButton.alpha = if (keepButton.isEnabled) 1f else 0.35f
+        undoButton.alpha = if (undoButton.isEnabled) 1f else 0.35f
     }
 
     private fun isInsideMediaRoot(path: String): Boolean {

@@ -8,7 +8,7 @@ then lets you clear it one file at a time, without guessing.
 [![Platform](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](#install)
 
 [**Download the latest APK**](https://github.com/hammer1900/chatsweep/releases/latest)
-· Android 11+ · 6.3 MB · signed
+· Android 11+ · 6.5 MB · signed
 
 ![ChatSweep](docs/images/hero.png)
 
@@ -18,7 +18,7 @@ then lets you clear it one file at a time, without guessing.
 |---|---|---|
 | ![X-ray](docs/images/01-xray.png) | ![Deck](docs/images/02-deck-video.png) | ![Quarantine](docs/images/04-quarantine.png) |
 
-**Status:** 0.9.5, signed release on GitHub. Website:
+**Status:** 0.9.6, signed release on GitHub. Website:
 <https://hammer1900.github.io/chatsweep/>. Orion listing is live; F-Droid is
 planned after 2027-03-03. Current state, build and release ritual:
 [`docs/state.md`](docs/state.md).
@@ -32,7 +32,7 @@ Android 11 or newer; no Play Store, no account.
 The release is signed by `CN=ChatSweep`. To check a download:
 
 ```sh
-apksigner verify --print-certs chatsweep-v0.9.5-release.apk
+apksigner verify --print-certs chatsweep-v0.9.6-release.apk
 ```
 
 ## See it move
@@ -105,8 +105,8 @@ Needs JDK 17+ and an Android SDK with platform 36.
 
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew assembleDebug      # chatsweep-v0.9.5-debug.apk
-./gradlew testDebugUnitTest  # 65 unit tests
+./gradlew assembleDebug      # chatsweep-v0.9.6-debug.apk
+./gradlew testDebugUnitTest  # 78 unit tests
 ```
 
 A release build also needs signing material, which is deliberately not in this

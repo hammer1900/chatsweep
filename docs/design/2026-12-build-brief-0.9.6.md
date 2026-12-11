@@ -94,9 +94,11 @@ never stacks a second onboarding.
   when the pile is empty; fill coerced to 0..1; never divides by zero.
 - **Dock 2:1:2** (Trash, Undo, Keep); `weight()` gains a weight argument; 8 dp
   gaps and 48 dp min height stay.
-- **Undo:** `Undo · n` where n is `history.size` (in-memory; it re-adds an entry
-  when a restore fails, so it never silently shrinks). Cap the label at
-  `Undo · 99+`; the full count goes in `contentDescription`.
+- **Undo:** label `Undo` at the same 15 sp as Trash/Keep; the count
+  (`history.size`) goes in `contentDescription` only. **Parked:** the inline
+  count (`Undo · n`) and the corner badge were both tried and rejected — the
+  2:1:2 middle column is too narrow, and the badge collided with the label.
+  The dock's visual design is the first item for the next Qwen grill.
 - **Footer:** only `"<bytes> reclaimable in quarantine"` — the whole
   quarantine, which is what a purge would free. The summary uses "this
   session" instead; one word, two scopes is the bug this fixes.

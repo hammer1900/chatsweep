@@ -57,10 +57,19 @@ cache clear stays irreversible), the glossary now allows "Delete for good",
 and ADR 0006 now sweeps on the X-ray's foreground as well as at process start.
 
 0.9.6 is built: `versionCode` 9, 78 JVM tests, 6.5 MB signed
-(`CN=ChatSweep`), every manifest component fully qualified. It is **not tagged**:
-the device pass (item 10) and the video/inset checks are the remaining gate.
-The README and landing-page numbers are updated in the same commit that tags it,
-so `main` never advertises a release that does not exist.
+(`CN=ChatSweep`), every manifest component fully qualified. The device pass ran
+on the reference phone (Android 13): all ten reviewable content types open, a
+file moves through trash → quarantine → restore, a manual purge reports the
+freed bytes, the summary renders, the video surface does not leak between
+cards, Other expands to the unknown directory, and the cache marker shows.
+
+The deck dock (Trash / Undo / Keep) is **parked**: the 2:1:2 layout leaves the
+middle column too narrow for a count, and the badge alternative looked worse.
+It ships as plain labels with the undo count in the accessibility label; the
+visual design goes to the next Qwen grill. It is not a release blocker.
+
+It is **not tagged or pushed**. Pushing needs the user's approval, and the
+release commit carries the README and landing-page numbers.
 
 On 2026-12-09 the landing page went live at
 <https://hammer1900.github.io/chatsweep/>, served from `main` / `docs`; the repo

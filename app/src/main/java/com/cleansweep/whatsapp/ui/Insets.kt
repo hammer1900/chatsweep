@@ -15,8 +15,14 @@ import androidx.core.view.WindowInsetsCompat
  */
 object Insets {
 
-    fun edgeToEdge(activity: Activity, root: View) {
+    fun edgeToEdge(
+        activity: Activity,
+        root: View,
+        topGapDp: Int = 12,
+        bottomGapDp: Int = 16
+    ) {
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
+        val density = root.resources.displayMetrics.density
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
@@ -24,9 +30,9 @@ object Insets {
             )
             view.setPadding(
                 view.paddingLeft,
-                bars.top,
+                bars.top + (topGapDp * density).toInt(),
                 view.paddingRight,
-                bars.bottom
+                bars.bottom + (bottomGapDp * density).toInt()
             )
             insets
         }
