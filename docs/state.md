@@ -124,8 +124,9 @@ robustness gaps, and the exact-copy mode.
    size and screenshots. Client flow: app detail → three dots → **App Update
    Request**, one field per request, roughly three hours apart. Description and
    the new behaviour (decimal units, restore to New, expiry on open/return)
-   first; then re-file the four image URLs with `?v=2` so the cache drops.
-   Never a new submission. Template: `../store-submission.md`.
+   first; then re-file the four image URLs with `?v=2` so the cache drops (filed
+   2026-12-11 as #4469). Never a new submission. Template:
+   `../store-submission.md`.
 2. **Store and site screenshots → 0.9.6 look.** `docs/images/` and the
    `fastlane` captures still show 0.9.5. Recapture from the demo root only,
    record provenance, and publish nothing until the user approves the images.
@@ -231,7 +232,7 @@ action.
 | Channel | State |
 |---|---|
 | GitHub releases | live, 0.9.6 |
-| Orion Store | live since 2026-12-06; serving 0.9.5 metadata, 0.9.6 update pending |
+| Orion Store | live since 2026-12-06; 0.9.5 metadata, 0.9.6 requests filed (#4469), awaiting approval |
 | IzzyOnDroid | ruled out — see ADR 0005 |
 | F-Droid | parked; earliest 2027-03-03; recipe at filing |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
@@ -252,10 +253,9 @@ payload; the maintainer applies `approved` and runs the workflow. Do not open a
 manual "App Update" issue or a second submission.
 
 Description request #4203 was applied on 2026-12-07 and is closed; `apps.json`
-now carries the 0.9.5 text. The screenshot update is not filed yet: the four
-URLs need a `?v=2` query so the store stops serving the cached images. File it
-through the client when the phone is back. One field per request, and roughly
-three hours between requests.
+now carries the 0.9.5 text. The screenshot update was filed on 2026-12-11 as #4469 with the four `?v=2`
+URLs; the store applies it manually. One field per request, and roughly three
+hours between requests.
 
 Orion mechanics and the submission JSON template live in `../store-submission.md`.
 
