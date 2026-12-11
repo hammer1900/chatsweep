@@ -12,7 +12,9 @@ import android.os.Environment
 import android.os.PersistableBundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +58,7 @@ import com.cleansweep.whatsapp.diagnostics.CrashNote
 import com.cleansweep.whatsapp.diagnostics.CrashReport
 import com.cleansweep.whatsapp.diagnostics.Feedback
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
+import com.cleansweep.whatsapp.settings.HowItWorksActivity
 import com.cleansweep.whatsapp.settings.SettingsActivity
 import com.cleansweep.whatsapp.ui.ChatSweepTheme
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +158,25 @@ private fun XrayScreen(
     var report by remember { mutableStateOf(crash) }
     val scope = rememberCoroutineScope()
 
+    // First run: hold the scan and the permission gate until "How it works" is
+    // done. A warm process (or a rotation behind the activity) must not launch
+    // it twice, hence the saveable request flag.
+    var onboardingDone by remember { mutableStateOf(HowItWorksActivity.seen(context)) }
+    var onboardingRequested by rememberSaveable { mutableStateOf(false) }
+    val onboarding = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        HowItWorksActivity.markSeen(context)
+        onboardingDone = true
+    }
+
+    LaunchedEffect(Unit) {
+        if (!onboardingDone && !onboardingRequested) {
+            onboardingRequested = true
+            onboarding.launch(HowItWorksActivity.intent(context))
+        }
+    }
+
     // Coming back from system Settings must re-read the grant; otherwise the
     // screen keeps showing the stale state until the user taps "re-check".
     LaunchedEffect(permissionEpoch) {
@@ -161,7 +184,8 @@ private fun XrayScreen(
         if (now != granted) granted = now
     }
 
-    LaunchedEffect(granted, refresh) {
+    LaunchedEffect(granted, refresh, onboardingDone) {
+        if (!onboardingDone) return@LaunchedEffect
         if (!granted) {
             totals = null
             return@LaunchedEffect
@@ -193,6 +217,15 @@ private fun XrayScreen(
             }
         }
         Spacer(Modifier.height(18.dp))
+
+        if (!onboardingDone) {
+            Text(
+                "How it works is open.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@Column
+        }
 
         if (!granted) {
             Text(
@@ -331,9 +364,11 @@ private fun XrayScreen(
                     clearing = target.folder
                     scope.launch {
                         withContext(Dispatchers.IO) {
-                            CacheCleaner.clear(
-                                File(mediaRoot, target.folder.dirName)
-                            )
+                            if (target.folder.isCache && target.folder.dirName.isNotEmpty()) {
+                                CacheCleaner.clear(
+                                    File(mediaRoot, target.folder.dirName)
+                                )
+                            }
                         }
                         clearing = null
                         refresh++
@@ -400,26 +435,44 @@ private fun FolderRow(
                     )
                     .padding(12.dp)
             ) {
-                SectionLine("Received", total.bytesIn(Section.ROOT))
-                SectionLine("Sent", total.bytesIn(Section.SENT))
-                SectionLine("Private", total.bytesIn(Section.PRIVATE))
-                Spacer(Modifier.height(10.dp))
-                if (total.folder.isCache) {
-                    Text(
-                        "Cache. WhatsApp recreates it on demand, so there is nothing " +
-                            "to review one by one.",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = onClear, enabled = !isClearing) {
-                        Text(
-                            if (isClearing) "Clearing…" else "Clear ${Bytes.format(total.bytes)}"
-                        )
+                when {
+                    total.folder.isReviewable -> {
+                        SectionLine("Received", total.bytesIn(Section.ROOT))
+                        SectionLine("Sent", total.bytesIn(Section.SENT))
+                        SectionLine("Private", total.bytesIn(Section.PRIVATE))
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = onReview) {
+                            Text("Review ${total.folder.label}")
+                        }
                     }
-                } else {
-                    Button(onClick = onReview) {
-                        Text("Review ${total.folder.label}")
+
+                    total.folder.isCache -> {
+                        Text(
+                            "Cache. WhatsApp recreates it on demand, so there is nothing " +
+                                "to review one by one. Clearing it cannot be undone.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = onClear, enabled = !isClearing) {
+                            Text(
+                                if (isClearing) "Clearing…" else "Clear ${Bytes.format(total.bytes)}"
+                            )
+                        }
+                    }
+
+                    else -> {
+                        Text(
+                            "Not a folder ChatSweep can review. Counted so the total is honest.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (total.detail.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            total.detail.forEach { (name, bytes) ->
+                                SectionLine(name, bytes)
+                            }
+                        }
                     }
                 }
             }

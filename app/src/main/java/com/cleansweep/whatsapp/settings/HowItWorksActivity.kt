@@ -1,0 +1,129 @@
+package com.cleansweep.whatsapp.settings
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.cleansweep.whatsapp.ui.ViewStyle
+
+/**
+ * What the app does, shown once on a new install and always from Settings.
+ *
+ * The point is the safety model: a keep is a lease, a trash waits three days in
+ * quarantine, and the only irreversible action on media is the purge. It repeats
+ * the two promises the app can keep — one permission, no network — and makes no
+ * claim about data leaving the phone, because Open-with and a feedback draft the
+ * user sends both involve other apps.
+ *
+ * The seen flag is written in [onPause] as well as on Start, so Back, Home and a
+ * process kill all count as seen exactly once.
+ */
+class HowItWorksActivity : Activity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(48), dp(24), dp(32))
+            setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
+        }
+
+        root.addView(TextView(this).apply {
+            text = "How it works"
+            textSize = 30f
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        root.addView(TextView(this).apply {
+            text = "Four steps. Nothing moves until you decide."
+            textSize = 13f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(8), 0, dp(24))
+        })
+
+        step(root, 1, "Look", "The X-ray ranks WhatsApp's folders by size. It reads " +
+            "media and never moves it. Cache folders can be cleared, after a " +
+            "confirmation.")
+        step(root, 2, "Review", "One file at a time, oldest first. A keep is a lease: " +
+            "the file stays where it is and is not asked about again for 90 days.")
+        step(root, 3, "Trash", "A trashed file goes to quarantine for 3 days. After " +
+            "that it is deleted the next time ChatSweep opens. You can restore it " +
+            "until then.")
+        step(root, 4, "Delete for good", "Purging quarantine is the only irreversible " +
+            "action on your media. Clearing cache is also irreversible, but it only " +
+            "touches regenerable cache.")
+
+        root.addView(TextView(this).apply {
+            text = "No internet permission. No accounts."
+            textSize = 13f
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            setPadding(0, dp(8), 0, dp(8))
+        })
+        root.addView(TextView(this).apply {
+            text = "Feedback is a draft in your mail app, and it carries no filenames, " +
+                "paths or media. Nothing is sent until you press send."
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, 0, 0, dp(24))
+        })
+
+        root.addView(ViewStyle.button(this, "Start", ViewStyle.Kind.PRIMARY) {
+            finish()
+        }, ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
+
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    private fun step(root: LinearLayout, number: Int, title: String, body: String) {
+        root.addView(TextView(this).apply {
+            text = "$number · $title"
+            textSize = 16f
+            setTextColor(Color.parseColor(ViewStyle.PRIMARY))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, dp(10), 0, dp(3))
+        })
+        root.addView(TextView(this).apply {
+            text = body
+            textSize = 13f
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(0, 0, 0, dp(10))
+        })
+    }
+
+    override fun onPause() {
+        super.onPause()
+        markSeen(this)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val PREFS = "onboarding"
+        private const val SEEN = "seen_how_v1"
+
+        fun seen(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(SEEN, false)
+
+        fun markSeen(context: Context) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(SEEN, true)
+                .commit()
+        }
+
+        fun intent(context: Context): Intent =
+            Intent(context, HowItWorksActivity::class.java)
+    }
+}

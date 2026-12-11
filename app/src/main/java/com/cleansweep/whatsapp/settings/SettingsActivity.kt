@@ -70,6 +70,10 @@ class SettingsActivity : Activity() {
             setPadding(0, dp(14), 0, dp(20))
         })
 
+        root.addView(ViewStyle.button(this, "How it works", ViewStyle.Kind.NEUTRAL) {
+            startActivity(HowItWorksActivity.intent(this@SettingsActivity))
+        }, block())
+
         root.addView(ViewStyle.button(this, "Forget all decisions", ViewStyle.Kind.DANGER_OUTLINE) {
             confirmForget()
         }, block())

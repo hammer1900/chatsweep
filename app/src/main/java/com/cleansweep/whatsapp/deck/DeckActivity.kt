@@ -257,7 +257,10 @@ class DeckActivity : Activity() {
         playerView = PlayerView(this).apply {
             useController = false
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-            setKeepContentOnPlayerReset(true)
+            // Do not leave the last decoded frame on the surface when the media
+            // item is reset: that frame is the "ghost" seen under the next card.
+            setKeepContentOnPlayerReset(false)
+            visibility = View.GONE
             player = this@DeckActivity.player
         }
         card.addView(playerView, matchParent())
@@ -1119,6 +1122,7 @@ class DeckActivity : Activity() {
     }
 
     private fun revealPlayer() {
+        playerView.visibility = View.VISIBLE
         poster.visibility = View.INVISIBLE
         placeholder.visibility = View.GONE
         playerMessage.visibility = View.GONE
@@ -1139,6 +1143,7 @@ class DeckActivity : Activity() {
             player.stop()
             player.clearMediaItems()
         }
+        playerView.visibility = View.GONE
         poster.visibility = View.VISIBLE
     }
 
@@ -1196,6 +1201,7 @@ class DeckActivity : Activity() {
         super.onPause()
         ticker.removeCallbacks(progressTick)
         runCatching { player.pause() }
+        playerView.visibility = View.GONE
         poster.visibility = View.VISIBLE
     }
 

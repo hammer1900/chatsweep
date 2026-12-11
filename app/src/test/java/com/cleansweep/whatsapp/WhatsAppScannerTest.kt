@@ -1,6 +1,7 @@
 package com.cleansweep.whatsapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -77,5 +78,57 @@ class WhatsAppScannerTest {
         assertEquals(2, voice.files)
         assertEquals(120L, voice.bytesIn(Section.ROOT))
         assertEquals(0L, voice.bytesIn(Section.SENT))
+    }
+
+    @Test
+    fun `other sums unknown directories and root files, known folders stay apart`() {
+        val media = mediaRoot()
+        val base = WhatsAppStorage.MEDIA_RELATIVE
+
+        file("$base/WhatsApp Video/VID-1.mp4", 100)
+        file("$base/AI Media/generated.bin", 400)
+        file("$base/AI Media/deep/more.bin", 30)
+        file("$base/.Links/thumb.bin", 50)
+        file("$base/loose.bin", 10)
+
+        val scanner = WhatsAppScanner(media)
+        val other = scanner.total(MediaFolder.OTHER)
+
+        assertEquals(440L, other.bytes)
+        assertEquals(3, other.files)
+        assertEquals(listOf("AI Media" to 430L), other.detail)
+        assertEquals(100L, scanner.total(MediaFolder.VIDEO).bytes)
+
+        val ai = File(media, "AI Media/generated.bin")
+        assertNull(WhatsAppStorage.classify(media, ai))
+    }
+
+    @Test
+    fun `other is display only and cannot open a deck`() {
+        val media = mediaRoot()
+        file("${WhatsAppStorage.MEDIA_RELATIVE}/AI Media/generated.bin", 10)
+
+        val scanner = WhatsAppScanner(media)
+
+        assertFalse(MediaFolder.OTHER.isReviewable)
+        assertFalse(MediaFolder.OTHER.isCache)
+        assertFalse(scanner.exists(MediaFolder.OTHER))
+        assertEquals(emptyList<MediaFile>(), scanner.files(MediaFolder.OTHER))
+    }
+
+    @Test
+    fun `other detail is capped and the remainder is aggregated`() {
+        val media = mediaRoot()
+        val base = WhatsAppStorage.MEDIA_RELATIVE
+        repeat(12) { index ->
+            file("$base/Unknown $index/file.bin", index + 1)
+        }
+
+        val other = WhatsAppScanner(media).total(MediaFolder.OTHER)
+
+        assertEquals(11, other.detail.size) // 10 rows + one aggregate
+        assertEquals("2 more", other.detail.last().first)
+        assertEquals(1L + 2L, other.detail.last().second)
+        assertEquals(78L, other.bytes) // 1..12
     }
 }

@@ -30,7 +30,14 @@ enum class MediaFolder(val dirName: String, val label: String) {
     WALLPAPER("WallPaper", "Wallpaper"),
     PROFILE_PHOTOS("WhatsApp Profile Photos", "Profile photos"),
     LINKS(".Links", "Link previews"),
-    STATUSES(".Statuses", "Statuses");
+    STATUSES(".Statuses", "Statuses"),
+
+    /**
+     * Anything under the media root that is not one of the folders above.
+     * Synthetic: it has no directory of its own, so [dirName] is empty and
+     * every path built from it must guard against `File(root, "")`.
+     */
+    OTHER("", "Other");
 
     /** Voice and video notes live in one directory per chat. */
     val isNestedPerChat: Boolean
@@ -39,6 +46,10 @@ enum class MediaFolder(val dirName: String, val label: String) {
     /** Regenerable, time-limited, always safe to clear. */
     val isCache: Boolean
         get() = this == LINKS || this == STATUSES
+
+    /** The deck can open this folder. Cache and Other have no files to review. */
+    val isReviewable: Boolean
+        get() = this != OTHER && !isCache
 }
 
 /**
@@ -65,8 +76,9 @@ object WhatsAppStorage {
     fun classify(mediaRoot: File, file: File): Pair<MediaFolder, Section>? {
         val relative = file.relativeToOrNull(mediaRoot) ?: return null
         val parts = relative.path.split(File.separatorChar)
-        val folder = MediaFolder.entries.firstOrNull { it.dirName == parts.firstOrNull() }
-            ?: return null
+        val folder = MediaFolder.entries.firstOrNull {
+            it.dirName.isNotEmpty() && it.dirName == parts.firstOrNull()
+        } ?: return null
         val section = when (parts.getOrNull(1)) {
             "Sent" -> Section.SENT
             "Private" -> Section.PRIVATE

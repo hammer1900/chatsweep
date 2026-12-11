@@ -44,6 +44,16 @@
             android:theme="@style/ChatSweep.Window" />
 
         <!--
+        First run: what the app does and what it promises. Once per install,
+        and always from Settings. Not exported.
+        -->
+        <activity
+            android:name="com.cleansweep.whatsapp.settings.HowItWorksActivity"
+            android:exported="false"
+            android:label="How it works"
+            android:theme="@style/ChatSweep.Window" />
+
+        <!--
         Settings: see how many decisions are remembered, and forget them.
         -->
         <activity
