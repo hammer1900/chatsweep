@@ -275,18 +275,24 @@ Ranked roughly by value:
    confirm when building is directly below the Done row and above
    New/Revisit. The New/Revisit row, size/date line and video scrubber do not
    move. Future release; not built.
-3. An "Other" row in the X-ray when the known folders do not add up to the
+3. Deck drag feedback: drop the TRASH/KEEP text stamps that fade over the card
+   (`trashStamp`, `keepStamp`) and show a glow frame around the media instead —
+   red for trash (drag left), green for keep (drag right), opacity following the
+   drag strength as the stamps do now. Frame follows the card's corner radius;
+   no text over the media. Colour is not the only cue: the dock labels and the
+   REJECT/CONFIRM haptics stay. Future release; not built.
+4. An "Other" row in the X-ray when the known folders do not add up to the
    directory total. `AI Media` / `WhatsApp AI Media` are on the reference device
    and are not in the scanner.
-4. All Files Access: fixed 2026-12-07 (`0972294`). A cold launch is gated by
+5. All Files Access: fixed 2026-12-07 (`0972294`). A cold launch is gated by
    the X-ray; the deck now shows a permission state instead of a false "caught
    up", and the X-ray re-reads the grant on resume. Ships in 0.9.6.
-5. Device pass for every reviewable content type, not just Video and Images.
+6. Device pass for every reviewable content type, not just Video and Images.
    Untested: Documents, Audio, Voice notes, Video notes, GIFs, Stickers,
    Wallpaper, Profile photos. The debug root can hold one dummy file per folder.
-6. Internationalisation: strings are still hardcoded in Kotlin.
-7. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
-8. Decide deliberately about Google Play, rather than drifting into it.
+7. Internationalisation: strings are still hardcoded in Kotlin.
+8. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
+9. Decide deliberately about Google Play, rather than drifting into it.
 
 ## Next
 
