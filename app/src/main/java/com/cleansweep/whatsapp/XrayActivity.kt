@@ -234,7 +234,7 @@ private fun XrayScreen(
                 )
             } else {
                 Text(
-                    "${sizeText(totalBytes)} in ${"%,d".format(totalFiles)} files",
+                    "${Bytes.format(totalBytes)} in ${"%,d".format(totalFiles)} files",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -320,7 +320,7 @@ private fun XrayScreen(
             title = { Text("Clear ${target.folder.label.lowercase(Locale.US)}?") },
             text = {
                 Text(
-                    "${sizeText(target.bytes)} across ${"%,d".format(target.files)} files. " +
+                    "${Bytes.format(target.bytes)} across ${"%,d".format(target.files)} files. " +
                         "WhatsApp recreates this cache when it needs it. " +
                         "This cannot be undone."
                 )
@@ -363,7 +363,7 @@ private fun FolderRow(
     Column(Modifier.fillMaxWidth().clickable { onToggle() }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(total.folder.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(sizeText(total.bytes), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+            Text(Bytes.format(total.bytes), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
         }
         Spacer(Modifier.height(6.dp))
         Box(
@@ -414,7 +414,7 @@ private fun FolderRow(
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onClear, enabled = !isClearing) {
                         Text(
-                            if (isClearing) "Clearing…" else "Clear ${sizeText(total.bytes)}"
+                            if (isClearing) "Clearing…" else "Clear ${Bytes.format(total.bytes)}"
                         )
                     }
                 } else {
@@ -431,19 +431,12 @@ private fun FolderRow(
 private fun SectionLine(label: String, bytes: Long) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text(sizeText(bytes), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+        Text(Bytes.format(bytes), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
     }
 }
 
 private fun percent(share: Float): String =
     String.format(Locale.US, "%.1f%%", share * 100)
-
-private fun sizeText(bytes: Long): String = when {
-    bytes >= 1L shl 30 -> String.format(Locale.US, "%.2f GB", bytes / 1073741824.0)
-    bytes >= 1L shl 20 -> String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
-    bytes >= 1L shl 10 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
-    else -> "$bytes B"
-}
 
 @Composable
 private fun CrashBanner(report: CrashReport, onDone: () -> Unit) {

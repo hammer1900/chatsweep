@@ -34,7 +34,7 @@ class DiagnosticsTest {
 
         assertTrue(text.contains("ChatSweep 0.9.5 (8) · Android 14 (34)"))
         assertTrue(text.contains("Video"))
-        assertTrue(text.contains("~1.0 GB"))
+        assertTrue(text.contains("~1.1 GB"))
         assertTrue(text.contains("No filenames, paths or media are included."))
         assertFalse(text.contains("/storage"))
         assertFalse(text.contains("WhatsApp/Media"))
@@ -62,7 +62,7 @@ class DiagnosticsTest {
         assertEquals("412 files", Diagnostics.count(412))
         assertEquals("1 file", Diagnostics.count(1))
         assertEquals("~3.4k files", Diagnostics.count(3_412))
-        assertEquals("~1.0 GB", Diagnostics.size(1_073_741_824L))
+        assertEquals("~1.1 GB", Diagnostics.size(1_073_741_824L))
         assertEquals("~2 MB", Diagnostics.size(2_000_000L))
     }
 }

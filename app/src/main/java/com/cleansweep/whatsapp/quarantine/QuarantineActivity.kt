@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.cleansweep.whatsapp.Bytes
 import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.ui.ViewStyle
@@ -148,7 +149,7 @@ class QuarantineActivity : Activity() {
 
             row.addView(TextView(this).apply {
                 text = "${entry.originalPath.substringAfterLast('/')}\n" +
-                    "${mb(entry.sizeBytes)} · ${stamp(entry.movedAt)}"
+                    "${Bytes.format(entry.sizeBytes)} · ${stamp(entry.movedAt)}"
                 textSize = 12f
                 setTextColor(Color.parseColor(ViewStyle.TEXT))
                 setPadding(0, 0, dp(12), 0)
@@ -178,7 +179,7 @@ class QuarantineActivity : Activity() {
 
         android.app.AlertDialog.Builder(this)
             .setTitle("Delete $count files for good?")
-            .setMessage("${mb(bytes)} leaves the phone. This is the only irreversible action you start.")
+            .setMessage("${Bytes.format(bytes)} leaves the phone. This is the only irreversible action you start.")
             .setPositiveButton("Delete") { _, _ ->
                 val purged = quarantine.purgeAll()
                 render()
@@ -195,7 +196,7 @@ class QuarantineActivity : Activity() {
         val orphans = quarantine.orphans().size
         val noun = if (entries.size == 1) "file" else "files"
         summary.text = buildString {
-            append("${entries.size} $noun · ${mb(bytes)} reclaimable · ")
+            append("${entries.size} $noun · ${Bytes.format(bytes)} reclaimable · ")
             append("purged $RETENTION_DAYS days after trashing")
             if (purgedOnOpen > 0) append(" · $purgedOnOpen expired purged on open")
             if (orphans > 0) append(" · $orphans unclaimed")
@@ -264,9 +265,6 @@ class QuarantineActivity : Activity() {
     ).apply { bottomMargin = dp(10) }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun mb(bytes: Long): String =
-        String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
 
     private fun stamp(epochMs: Long): String =
         SimpleDateFormat("dd MMM HH:mm", Locale.US).format(Date(epochMs))

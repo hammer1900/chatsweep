@@ -23,6 +23,9 @@ object ViewStyle {
     const val PRIMARY = "#9BE3B8"
     const val ON_PRIMARY = "#06251A"
     const val DANGER = "#B3261E"
+
+    /** Danger *text* and outline. The fill is [DANGER]; this reads at 15 sp. */
+    const val DANGER_TEXT = "#FF8A80"
     const val WARNING = "#F0C674"
     const val MUTED = "#A7B0AC"
     const val TEXT = "#E6EAE8"
@@ -71,7 +74,7 @@ object ViewStyle {
             }
             Kind.DANGER_OUTLINE -> {
                 background = outline(DANGER)
-                setTextColor(Color.parseColor("#FF8A80"))
+                setTextColor(Color.parseColor(DANGER_TEXT))
             }
         }
         setOnClickListener { onClick() }

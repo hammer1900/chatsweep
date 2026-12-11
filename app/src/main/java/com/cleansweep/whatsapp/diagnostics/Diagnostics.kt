@@ -1,5 +1,6 @@
 package com.cleansweep.whatsapp.diagnostics
 
+import com.cleansweep.whatsapp.Bytes
 import java.util.Locale
 
 /** One folder's rounded totals, for the feedback report. */
@@ -73,10 +74,5 @@ object Diagnostics {
         else -> String.format(Locale.US, "~%.1fk files", n / 1000.0)
     }
 
-    fun size(bytes: Long): String = when {
-        bytes >= 1L shl 30 -> String.format(Locale.US, "~%.1f GB", bytes / 1073741824.0)
-        bytes >= 1L shl 20 -> String.format(Locale.US, "~%.0f MB", bytes / 1048576.0)
-        bytes >= 1L shl 10 -> String.format(Locale.US, "~%.0f KB", bytes / 1024.0)
-        else -> "$bytes B"
-    }
+    fun size(bytes: Long): String = Bytes.formatCoarse(bytes)
 }

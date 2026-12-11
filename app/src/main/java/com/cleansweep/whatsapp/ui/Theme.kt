@@ -20,6 +20,7 @@ object Palette {
     val OnPrimary = Color(0xFF06251A)
     val Secondary = Color(0xFF8FD3E8)
     val Error = Color(0xFFE05252)
+    val DangerText = Color(0xFFFF8A80)
     val OnSurface = Color(0xFFE6EAE8)
     val OnSurfaceVariant = Color(0xFFA7B0AC)
     val Warning = Color(0xFFF0C674)

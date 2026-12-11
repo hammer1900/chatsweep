@@ -34,6 +34,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.cleansweep.whatsapp.Bytes
 import com.cleansweep.whatsapp.MediaFile
 import com.cleansweep.whatsapp.MediaFolder
 import com.cleansweep.whatsapp.Section
@@ -557,7 +558,7 @@ class DeckActivity : Activity() {
             append(" · ")
             append(stamp(current.modifiedAt))
             append(" · ")
-            append(size(current.sizeBytes))
+            append(Bytes.format(current.sizeBytes))
             append(" · ")
             append(sectionLabel(current.section))
             append("\n")
@@ -912,7 +913,7 @@ class DeckActivity : Activity() {
         }
         if (tally.trashedCount > 0) {
             content.addView(summaryLine("Trashed", "${tally.trashedCount} · quarantine"))
-            content.addView(summaryLine("Reclaimable", size(tally.trashedBytes)))
+            content.addView(summaryLine("Reclaimable", Bytes.format(tally.trashedBytes)))
         }
         if (tally.duplicateCount > 0) {
             content.addView(
@@ -1211,7 +1212,7 @@ class DeckActivity : Activity() {
 
     private fun updateFooter() {
         val reclaimable = quarantine.entries().sumOf { it.sizeBytes }
-        footer.text = "${size(reclaimable)} reclaimable · ${remaining(Pile.NEW)} new · " +
+        footer.text = "${Bytes.format(reclaimable)} reclaimable · ${remaining(Pile.NEW)} new · " +
             "${remaining(Pile.REVISIT)} to revisit"
 
         undoButton.text = when (history.lastOrNull()) {
@@ -1328,13 +1329,6 @@ class DeckActivity : Activity() {
         Section.ROOT -> "received"
         Section.SENT -> "sent"
         Section.PRIVATE -> "private"
-    }
-
-    private fun size(bytes: Long): String = when {
-        bytes >= 1L shl 30 -> String.format(Locale.US, "%.2f GB", bytes / 1073741824.0)
-        bytes >= 1L shl 20 -> String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
-        bytes >= 1L shl 10 -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
-        else -> "$bytes B"
     }
 
     private fun stamp(epochMs: Long): String =
