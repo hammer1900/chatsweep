@@ -1408,7 +1408,8 @@ class DeckActivity : Activity() {
         val reclaimable = quarantine.entries().sumOf { it.sizeBytes }
         footer.text = "${Bytes.format(reclaimable)} reclaimable in quarantine"
 
-        undoCount.text = if (history.size > 99) "99+" else "${history.size}"
+        // Three digits fit the stacked line; do not lie with a "99+" cap.
+        undoCount.text = "${history.size}"
         undoCount.visibility = if (history.isEmpty()) View.GONE else View.VISIBLE
         val action = when (history.lastOrNull()) {
             is HistoryEntry.Kept -> "Undo keep"

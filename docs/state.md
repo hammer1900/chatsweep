@@ -68,8 +68,10 @@ side margins, 64 dp row (84 dp at font scale >= 1.5), 24 dp radius. Undo stacks
 its count under the label, so the count never wraps or collides; the label
 stays 15 sp. Trash keeps the 1.5 dp danger outline, Keep the mint fill, and
 Undo gets a softer 1 dp muted stroke. A 200 % font pass on the reference phone
-showed no wrap or clipping in the dock (tested with a one-digit count; the
-three-digit width is well inside the column). `Done` moved to the header and
+showed no wrap or clipping in the dock, including Qwen's stress case: a
+128-decision session at 200 % renders `Undo` over `128`, keeps the summary
+button on screen, and does not clip either button. The old "99+" cap was
+removed because the stacked line has room for the true count. `Done` moved to the header and
 the position (`3 / 41`) into the caption, because the tabs row pushed `Done`
 off-screen at 200 %.
 
