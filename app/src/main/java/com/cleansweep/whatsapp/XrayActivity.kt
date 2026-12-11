@@ -14,6 +14,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,12 +22,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,14 +61,19 @@ import com.cleansweep.whatsapp.deck.DeckActivity
 import com.cleansweep.whatsapp.diagnostics.CrashNote
 import com.cleansweep.whatsapp.diagnostics.CrashReport
 import com.cleansweep.whatsapp.diagnostics.Feedback
+import com.cleansweep.whatsapp.quarantine.Quarantine
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.settings.HowItWorksActivity
 import com.cleansweep.whatsapp.settings.SettingsActivity
 import com.cleansweep.whatsapp.ui.ChatSweepTheme
+import com.cleansweep.whatsapp.ui.Plurals
+import com.cleansweep.whatsapp.ui.StateBlock
+import com.cleansweep.whatsapp.ui.StateCopy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.concurrent.thread
 import java.util.Locale
 
 /**
@@ -81,9 +90,23 @@ class XrayActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         permissionEpoch++
+
+        // "Deleted the next time ChatSweep opens" must also hold when Android
+        // kept the process alive: repeat the launch sweep on foreground entry.
+        val quarantineDir = getExternalFilesDir(null)
+        if (quarantineDir != null) {
+            thread(name = "quarantine-sweep") {
+                runCatching {
+                    Quarantine(File(quarantineDir, "quarantine"))
+                        .purgeExpired(System.currentTimeMillis())
+                }
+            }
+        }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {        super.onCreate(savedInstanceState)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val crashDir = File(filesDir, "no_backup")
         val prefs = getSharedPreferences("diagnostics", MODE_PRIVATE)
         val seen = prefs.getLong("seen_crash", 0L)
@@ -103,12 +126,17 @@ class XrayActivity : ComponentActivity() {
                         mediaRoot = mediaRoot,
                         permissionEpoch = permissionEpoch,
                         onOpenSettings = {
-                            startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                    Uri.parse("package:$packageName")
-                                )
+                            val app = Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:$packageName")
                             )
+                            runCatching { startActivity(app) }.onFailure {
+                                runCatching {
+                                    startActivity(
+                                        Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                    )
+                                }
+                            }
                         },
                         crash = crash,
                         onCrashHandled = { timestamp ->
@@ -153,6 +181,7 @@ private fun XrayScreen(
     var expanded by remember { mutableStateOf<MediaFolder?>(null) }
     var refresh by remember { mutableStateOf(0) }
     var scanning by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var pendingClear by remember { mutableStateOf<FolderTotal?>(null) }
     var clearing by remember { mutableStateOf<MediaFolder?>(null) }
     var report by remember { mutableStateOf(crash) }
@@ -191,9 +220,12 @@ private fun XrayScreen(
             return@LaunchedEffect
         }
         scanning = true
-        totals = withContext(Dispatchers.IO) {
-            WhatsAppScanner(mediaRoot).scanAll()
+        failed = false
+        val result = withContext(Dispatchers.IO) {
+            runCatching { WhatsAppScanner(mediaRoot).scanAll() }
         }
+        totals = result.getOrNull()
+        failed = result.isFailure
         scanning = false
     }
 
@@ -201,6 +233,7 @@ private fun XrayScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(20.dp)
     ) {
         Text("X-ray", fontSize = 30.sp, fontWeight = FontWeight.Bold)
@@ -228,22 +261,39 @@ private fun XrayScreen(
         }
 
         if (!granted) {
-            Text(
-                "All Files Access is required to read Android/media.",
-                fontSize = 14.sp
+            StateBlock(
+                title = "All Files Access",
+                body = StateCopy.PERMISSION,
+                actionLabel = "Open settings",
+                onAction = onOpenSettings
             )
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = onOpenSettings) { Text("Open settings") }
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = { granted = Environment.isExternalStorageManager() }) {
+            TextButton(onClick = { granted = Environment.isExternalStorageManager() }) {
                 Text("I granted it, re-check")
             }
             return@Column
         }
 
+        if (!mediaRoot.isDirectory) {
+            StateBlock(
+                title = "No WhatsApp media",
+                body = StateCopy.NOT_FOUND
+            )
+            return@Column
+        }
+
+        if (failed) {
+            StateBlock(
+                title = "Could not read",
+                body = StateCopy.ERROR,
+                actionLabel = "Retry",
+                onAction = { failed = false; refresh++ }
+            )
+            return@Column
+        }
+
         val list = totals
         if (list == null) {
-            Text("Scanning…", fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+            StateBlock(title = StateCopy.LOADING, body = "Counting WhatsApp's folders.")
             return@Column
         }
 
@@ -267,7 +317,7 @@ private fun XrayScreen(
                 )
             } else {
                 Text(
-                    "${Bytes.format(totalBytes)} in ${"%,d".format(totalFiles)} files",
+                    "${Bytes.format(totalBytes)} in ${Plurals.files(totalFiles)}",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -353,7 +403,7 @@ private fun XrayScreen(
             title = { Text("Clear ${target.folder.label.lowercase(Locale.US)}?") },
             text = {
                 Text(
-                    "${Bytes.format(target.bytes)} across ${"%,d".format(target.files)} files. " +
+                    "${Bytes.format(target.bytes)} across ${Plurals.files(target.files)}. " +
                         "WhatsApp recreates this cache when it needs it. " +
                         "This cannot be undone."
                 )
@@ -419,7 +469,12 @@ private fun FolderRow(
         }
         Spacer(Modifier.height(5.dp))
         Text(
-            "${percent(share)} · ${"%,d".format(total.files)} files",
+            buildString {
+                append(percent(share))
+                append(" · ")
+                append(Plurals.files(total.files))
+                if (total.folder.isCache) append(" · cache")
+            },
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

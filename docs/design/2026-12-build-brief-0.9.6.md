@@ -100,7 +100,9 @@ never stacks a second onboarding.
 - **Footer:** only `"<bytes> reclaimable in quarantine"` — the whole
   quarantine, which is what a purge would free. The summary uses "this
   session" instead; one word, two scopes is the bug this fixes.
-- No permanent gesture hint: there is none; do not add one.
+- **Remove the permanent gesture hint** under the footer
+  (`"drag: left trash · right keep · tap: play/pause"`); 0.9.5 has one. The
+  stamps still teach the gesture while dragging. Do not replace it.
 
 **Accept:** at 360 dp the dock does not wrap; `Undo · 99+` fits; the size is
 the brightest text under the card; an empty pile hides the bar.

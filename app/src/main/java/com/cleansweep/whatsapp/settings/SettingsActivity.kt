@@ -16,6 +16,8 @@ import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.decisions.Verdict
 import com.cleansweep.whatsapp.diagnostics.AppInfo
 import com.cleansweep.whatsapp.diagnostics.Feedback
+import com.cleansweep.whatsapp.ui.Insets
+import com.cleansweep.whatsapp.ui.Plurals
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import kotlin.concurrent.thread
@@ -43,7 +45,7 @@ class SettingsActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(48), dp(24), dp(32))
+            setPadding(dp(24), dp(24), dp(24), dp(16))
             setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
@@ -105,6 +107,7 @@ class SettingsActivity : Activity() {
             setTextColor(Color.parseColor(ViewStyle.MUTED))
         })
 
+        Insets.edgeToEdge(this, root)
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
@@ -116,7 +119,8 @@ class SettingsActivity : Activity() {
     private fun refresh() {
         val kept = decisions.count(Verdict.KEEP)
         val trashed = decisions.count(Verdict.TRASH)
-        stats.text = "$kept kept · $trashed trashed · ${kept + trashed} decisions remembered"
+        stats.text = "$kept kept · $trashed trashed · " +
+            "${Plurals.decisions(kept + trashed)} remembered"
     }
 
     private fun confirmForget() {

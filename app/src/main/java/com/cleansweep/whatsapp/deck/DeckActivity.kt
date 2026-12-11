@@ -48,6 +48,8 @@ import com.cleansweep.whatsapp.decisions.Verdict
 import com.cleansweep.whatsapp.quarantine.Quarantine
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.quarantine.QuarantinedFile
+import com.cleansweep.whatsapp.ui.Insets
+import com.cleansweep.whatsapp.ui.StateCopy
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import java.text.SimpleDateFormat
@@ -118,6 +120,13 @@ class DeckActivity : Activity() {
     private val history = ArrayDeque<HistoryEntry>()
 
     private lateinit var header: TextView
+    private lateinit var counter: TextView
+    private lateinit var caption: LinearLayout
+    private lateinit var sizeLabel: TextView
+    private lateinit var metaLabel: TextView
+    private lateinit var positionBar: LinearLayout
+    private lateinit var positionFill: View
+    private lateinit var positionRest: View
     private lateinit var newTab: TextView
     private lateinit var revisitTab: TextView
     private lateinit var duplicateHint: Button
@@ -197,16 +206,24 @@ class DeckActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 48, 28, 28)
+            setPadding(28, 24, 28, 12)
             setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
         header = TextView(this).apply {
-            textSize = 13f
+            textSize = 12f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
         }
-        root.addView(header)
+        counter = TextView(this).apply {
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+        }
+        val headerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        headerRow.addView(header, weight(1f))
+        headerRow.addView(counter)
+        root.addView(headerRow)
         header.text = "Scanning ${folder.label}…"
 
         val tabs = LinearLayout(this).apply {
@@ -303,6 +320,47 @@ class DeckActivity : Activity() {
 
         root.addView(card)
 
+        caption = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        sizeLabel = TextView(this).apply {
+            textSize = 26f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+        }
+        metaLabel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(2), 0, 0)
+        }
+        caption.addView(sizeLabel)
+        caption.addView(metaLabel)
+        caption.visibility = View.GONE
+        root.addView(caption)
+
+        positionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = ViewStyle.background(ViewStyle.SURFACE_VARIANT, 2f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(4)
+            ).apply { topMargin = dp(10) }
+        }
+        positionFill = View(this).apply {
+            background = ViewStyle.background(ViewStyle.PRIMARY, 2f)
+        }
+        positionRest = View(this)
+        positionBar.addView(
+            positionFill,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0f)
+        )
+        positionBar.addView(
+            positionRest,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        )
+        positionBar.visibility = View.GONE
+        root.addView(positionBar)
+
         playerMessage = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.WARNING))
@@ -343,12 +401,12 @@ class DeckActivity : Activity() {
         trashButton = ViewStyle.button(this, "Trash", ViewStyle.Kind.DANGER_OUTLINE) {
             animateOut(-1)
         }
-        buttons.addView(trashButton, weight(endMargin = 8))
+        buttons.addView(trashButton, weight(2f, endMargin = 8))
         undoButton = ViewStyle.button(this, "Undo", ViewStyle.Kind.NEUTRAL) { undo() }
         undoButton.isEnabled = false
-        buttons.addView(undoButton, weight(endMargin = 8))
+        buttons.addView(undoButton, weight(1f, endMargin = 8))
         keepButton = ViewStyle.button(this, "Keep", ViewStyle.Kind.PRIMARY) { animateOut(1) }
-        buttons.addView(keepButton, weight())
+        buttons.addView(keepButton, weight(2f))
         root.addView(buttons)
 
         emptyButton = ViewStyle.button(this, "Back to X-ray", ViewStyle.Kind.NEUTRAL) { finish() }
@@ -362,13 +420,7 @@ class DeckActivity : Activity() {
         }
         root.addView(footer)
 
-        root.addView(TextView(this).apply {
-            text = "drag: left trash · right keep · tap: play/pause"
-            textSize = 11f
-            setTextColor(Color.parseColor(ViewStyle.MUTED))
-            setPadding(0, 6, 0, 0)
-        })
-
+        Insets.edgeToEdge(this, root)
         setContentView(root)
         thread { loadQueues() }
     }
@@ -556,17 +608,13 @@ class DeckActivity : Activity() {
             return
         }
 
-        header.text = buildString {
-            append(folder.label)
-            append(" · ")
-            append(stamp(current.modifiedAt))
-            append(" · ")
-            append(Bytes.format(current.sizeBytes))
-            append(" · ")
-            append(sectionLabel(current.section))
-            append("\n")
-            append("${currentIndex() + 1} / ${currentList().size}")
-        }
+        header.text = "${folder.label} · ${sectionLabel(current.section)}"
+        counter.text = "${currentIndex() + 1} / ${currentList().size}"
+        caption.visibility = View.VISIBLE
+        positionBar.visibility = View.VISIBLE
+        sizeLabel.text = Bytes.format(current.sizeBytes)
+        metaLabel.text = stamp(current.modifiedAt)
+        updatePosition()
 
         duplicateHint.visibility = View.GONE
         emptyButton.visibility = View.GONE
@@ -589,10 +637,13 @@ class DeckActivity : Activity() {
 
     private fun showEmpty() {
         header.text = if (folder.label.isEmpty()) "Done" else "Nothing left in ${folder.label}"
+        counter.text = ""
+        caption.visibility = View.GONE
+        positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
-        placeholder.text = "You are caught up.\nNew files will appear here as they arrive."
+        placeholder.text = StateCopy.EMPTY
         placeholder.visibility = View.VISIBLE
         emptyButton.visibility = View.VISIBLE
         if (tally.isEmpty) {
@@ -615,11 +666,13 @@ class DeckActivity : Activity() {
         clearPlayer()
         resetCard()
         header.text = "All Files Access is off"
+        counter.text = ""
+        caption.visibility = View.GONE
+        positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
-        placeholder.text = "All Files Access is required to read WhatsApp media.\n" +
-            "Grant it, then come back."
+        placeholder.text = StateCopy.PERMISSION
         placeholder.visibility = View.VISIBLE
         emptyButton.text = "Open settings"
         emptyButton.visibility = View.VISIBLE
@@ -907,8 +960,54 @@ class DeckActivity : Activity() {
             textSize = 28f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor(ViewStyle.TEXT))
-            setPadding(0, dp(4), 0, dp(16))
+            setPadding(0, dp(4), 0, dp(12))
         })
+
+        // One hero number. Kept bytes are never inside a reclaimable figure.
+        content.addView(TextView(this).apply {
+            text = Bytes.format(tally.trashedBytes)
+            textSize = 36f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(ViewStyle.PRIMARY))
+        })
+        content.addView(TextView(this).apply {
+            text = "reclaimable this session"
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, 0, 0, dp(16))
+        })
+
+        val decidedBytes = tally.keptBytes + tally.trashedBytes
+        if (tally.trashedCount > 0 && decidedBytes > 0) {
+            val track = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = ViewStyle.background(ViewStyle.SURFACE_VARIANT, 4f)
+            }
+            val fill = View(this).apply {
+                background = ViewStyle.background(ViewStyle.PRIMARY, 4f)
+            }
+            val kept = View(this)
+            track.addView(
+                fill,
+                LinearLayout.LayoutParams(
+                    0, dp(8), tally.trashedBytes.toFloat() / decidedBytes
+                )
+            )
+            track.addView(
+                kept,
+                LinearLayout.LayoutParams(
+                    0, dp(8), tally.keptBytes.toFloat() / decidedBytes
+                )
+            )
+            content.addView(track, block())
+            content.addView(TextView(this).apply {
+                text = "${Bytes.format(decidedBytes)} decided this session · " +
+                    "${Bytes.format(tally.trashedBytes)} reclaimable"
+                textSize = 11f
+                setTextColor(Color.parseColor(ViewStyle.MUTED))
+                setPadding(0, dp(6), 0, dp(10))
+            })
+        }
 
         content.addView(summaryLine("Decided", count(tally.decidedCount, "file")))
         if (tally.keptCount > 0) {
@@ -916,11 +1015,13 @@ class DeckActivity : Activity() {
         }
         if (tally.trashedCount > 0) {
             content.addView(summaryLine("Trashed", "${tally.trashedCount} · quarantine"))
-            content.addView(summaryLine("Reclaimable", Bytes.format(tally.trashedBytes)))
         }
         if (tally.duplicateCount > 0) {
             content.addView(
-                summaryLine("Duplicates", count(tally.duplicateCount, "copy", "copies"))
+                summaryLine(
+                    "Exact copies",
+                    "${count(tally.duplicateCount, "copy", "copies")} trashed"
+                )
             )
         }
 
@@ -1216,12 +1317,32 @@ class DeckActivity : Activity() {
 
     // ------------------------------------------------------------------ helpers
 
+    /** Position in the current pile; the bar is hidden by the empty states. */
+    private fun updatePosition() {
+        val total = currentList().size
+        val fraction = if (total == 0) {
+            0f
+        } else {
+            ((currentIndex() + 1).toFloat() / total).coerceIn(0f, 1f)
+        }
+        positionFill.layoutParams = LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.MATCH_PARENT, fraction
+        )
+        positionRest.layoutParams = LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.MATCH_PARENT, 1f - fraction
+        )
+    }
+
     private fun updateFooter() {
         val reclaimable = quarantine.entries().sumOf { it.sizeBytes }
-        footer.text = "${Bytes.format(reclaimable)} reclaimable · ${remaining(Pile.NEW)} new · " +
-            "${remaining(Pile.REVISIT)} to revisit"
+        footer.text = "${Bytes.format(reclaimable)} reclaimable in quarantine"
 
-        undoButton.text = when (history.lastOrNull()) {
+        undoButton.text = when {
+            history.isEmpty() -> "Undo"
+            history.size > 99 -> "Undo · 99+"
+            else -> "Undo · ${history.size}"
+        }
+        undoButton.contentDescription = when (history.lastOrNull()) {
             is HistoryEntry.Kept -> "Undo keep"
             is HistoryEntry.Trashed -> "Undo trash"
             null -> "Undo"
@@ -1318,9 +1439,10 @@ class DeckActivity : Activity() {
         FrameLayout.LayoutParams.MATCH_PARENT
     )
 
-    private fun weight(endMargin: Int = 0) = LinearLayout.LayoutParams(
-        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-    ).apply { marginEnd = dp(endMargin) }
+    private fun weight(weight: Float = 1f, endMargin: Int = 0) =
+        LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, weight
+        ).apply { marginEnd = dp(endMargin) }
 
     private fun block() = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT

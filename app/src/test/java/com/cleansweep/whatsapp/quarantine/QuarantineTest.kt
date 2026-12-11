@@ -219,4 +219,19 @@ class QuarantineTest {
         assertEquals("/media/old.mp4", entry.originalPath)
         assertEquals(12L, entry.sizeBytes)
     }
+
+    @Test
+    fun `days left is a ceiling, clamped at zero`() {
+        val now = 1_700_000_000_000L
+        val day = 24L * 60 * 60 * 1000
+        fun entry(movedAt: Long) = QuarantinedFile("id", "/media/a.mp4", 1, movedAt)
+
+        assertEquals(3L, Quarantine.daysLeft(entry(now), now))
+        assertEquals(3L, Quarantine.daysLeft(entry(now + 1), now))
+        assertEquals(2L, Quarantine.daysLeft(entry(now - day), now))
+        assertEquals(2L, Quarantine.daysLeft(entry(now - day - 1), now))
+        assertEquals(1L, Quarantine.daysLeft(entry(now - 2 * day), now))
+        assertEquals(0L, Quarantine.daysLeft(entry(now - 3 * day), now))
+        assertEquals(0L, Quarantine.daysLeft(entry(now - 30 * day), now))
+    }
 }

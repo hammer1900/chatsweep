@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.cleansweep.whatsapp.ui.Insets
 import com.cleansweep.whatsapp.ui.ViewStyle
 
 /**
@@ -34,7 +35,7 @@ class HowItWorksActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(48), dp(24), dp(32))
+            setPadding(dp(24), dp(24), dp(24), dp(16))
             setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
@@ -81,6 +82,7 @@ class HowItWorksActivity : Activity() {
             finish()
         }, ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
 
+        Insets.edgeToEdge(this, root)
         setContentView(ScrollView(this).apply { addView(root) })
     }
 

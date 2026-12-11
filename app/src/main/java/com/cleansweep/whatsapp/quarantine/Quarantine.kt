@@ -304,6 +304,20 @@ class Quarantine(private val root: File) {
         /** How long a trashed file can be taken back before the sweep deletes it. */
         const val RETENTION_MS = 3L * 24 * 60 * 60 * 1000
 
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /**
+         * Whole days of quarantine left, ceiling, clamped at 0. Epoch arithmetic
+         * on purpose: no timezone or DST step can lengthen or shorten the window.
+         */
+        fun daysLeft(entry: QuarantinedFile, now: Long): Long {
+            val remaining = entry.movedAt + RETENTION_MS - now
+            if (remaining <= 0) return 0
+            // A future movedAt (clock skew) must not buy a longer window.
+            val capped = remaining.coerceAtMost(RETENTION_MS)
+            return (capped + DAY_MS - 1) / DAY_MS
+        }
+
         /**
          * One process-wide lock for every journal mutation. The launch sweep, the
          * Quarantine screen and the deck all touch the same journal, and it is a

@@ -5,12 +5,15 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.cleansweep.whatsapp.Bytes
 import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.decisions.DuplicateIndex
+import com.cleansweep.whatsapp.ui.Insets
+import com.cleansweep.whatsapp.ui.Plurals
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
 import java.text.SimpleDateFormat
@@ -32,7 +35,11 @@ class QuarantineActivity : Activity() {
     private lateinit var decisions: DecisionStore
     private lateinit var duplicates: DuplicateIndex
     private lateinit var summary: TextView
+    private lateinit var notice: TextView
     private lateinit var list: LinearLayout
+    private lateinit var purgeButton: Button
+    private lateinit var purgeCaption: TextView
+    private lateinit var restoreAllButton: Button
     private lateinit var selfTestResult: TextView
     private var purgedOnOpen = 0
 
@@ -54,7 +61,7 @@ class QuarantineActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(48), dp(24), dp(32))
+            setPadding(dp(24), dp(24), dp(24), dp(8))
             setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
@@ -73,18 +80,22 @@ class QuarantineActivity : Activity() {
         root.addView(summary)
 
         root.addView(TextView(this).apply {
-            text = "Gone from WhatsApp, still on the phone. Reclaimable, not freed, " +
-                "until purged."
+            text = "Gone from WhatsApp, still on the phone. Deleted at the first app " +
+                "start after 3 days."
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
-            setPadding(0, dp(6), 0, dp(18))
+            setPadding(0, dp(6), 0, dp(14))
         })
 
-        root.addView(ViewStyle.button(this, "Free space now (delete for good)", ViewStyle.Kind.DANGER) {
-            confirmPurge()
-        }, block())
+        notice = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.PRIMARY))
+            setPadding(0, 0, 0, dp(8))
+            visibility = TextView.GONE
+        }
+        root.addView(notice)
 
-        root.addView(ViewStyle.button(this, "Restore everything", ViewStyle.Kind.NEUTRAL) {
+        restoreAllButton = ViewStyle.button(this, "Restore everything", ViewStyle.Kind.NEUTRAL) {
             var n = 0
             for (entry in quarantine.entries()) {
                 if (quarantine.restore(entry)) {
@@ -94,9 +105,11 @@ class QuarantineActivity : Activity() {
                 }
             }
             render()
-            summary.text = "$n files restored"
-            renderSummary()
-        }, block())
+            showNotice(
+                if (n == 1) "Restored. It is back in New." else "$n files restored. They are back in New."
+            )
+        }
+        root.addView(restoreAllButton, block())
 
         selfTestResult = TextView(this).apply {
             textSize = 11f
@@ -114,11 +127,31 @@ class QuarantineActivity : Activity() {
 
         list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(20), 0, 0)
+            setPadding(0, dp(16), 0, dp(8))
         }
-        root.addView(list)
+        root.addView(
+            ScrollView(this).apply { addView(list) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        purgeButton = ViewStyle.button(this, "Nothing to delete", ViewStyle.Kind.DANGER) {
+            confirmPurge()
+        }.apply { isEnabled = false }
+        purgeCaption = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(6), 0, 0)
+        }
+        val dock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        dock.addView(purgeButton, block())
+        dock.addView(purgeCaption)
+        root.addView(dock)
+
+        Insets.edgeToEdge(this, root)
+        setContentView(root)
     }
 
     override fun onResume() {
@@ -130,7 +163,8 @@ class QuarantineActivity : Activity() {
         renderSummary()
         list.removeAllViews()
 
-        val entries = quarantine.entries()
+        val now = System.currentTimeMillis()
+        val entries = existingEntries()
         if (entries.isEmpty()) {
             list.addView(TextView(this).apply {
                 text = "Empty. Nothing is waiting to be restored or purged."
@@ -144,17 +178,29 @@ class QuarantineActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, dp(10), 0, dp(10))
+                setPadding(0, dp(8), 0, dp(8))
             }
 
-            row.addView(TextView(this).apply {
-                text = "${entry.originalPath.substringAfterLast('/')}\n" +
-                    "${Bytes.format(entry.sizeBytes)} · ${stamp(entry.movedAt)}"
-                textSize = 12f
-                setTextColor(Color.parseColor(ViewStyle.TEXT))
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                )
                 setPadding(0, 0, dp(12), 0)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            labels.addView(TextView(this).apply {
+                text = entry.originalPath.substringAfterLast('/')
+                textSize = 15f
+                setTextColor(Color.parseColor(ViewStyle.TEXT))
             })
+            labels.addView(TextView(this).apply {
+                text = "${daysLeftText(entry, now)} · ${Bytes.format(entry.sizeBytes)} · " +
+                    "trashed ${stamp(entry.movedAt)}"
+                textSize = 11f
+                setTextColor(Color.parseColor(ViewStyle.MUTED))
+                setPadding(0, dp(2), 0, 0)
+            })
+            row.addView(labels)
 
             row.addView(ViewStyle.button(this, "Restore", ViewStyle.Kind.NEUTRAL) {
                 val ok = quarantine.restore(entry)
@@ -163,44 +209,88 @@ class QuarantineActivity : Activity() {
                     duplicates.removePath(entry.originalPath)
                 }
                 render()
-                if (!ok) summary.text = "Could not restore; file may be missing"
+                showNotice(
+                    if (ok) "Restored. It is back in New."
+                    else "Could not restore; the file is missing"
+                )
             })
             list.addView(row)
         }
     }
 
+    /** Journal rows whose bytes are still there; a missing file frees nothing. */
+    private fun existingEntries() =
+        quarantine.entries().filter { quarantine.storedFile(it.id).isFile }
+
+    private fun daysLeftText(entry: QuarantinedFile, now: Long): String {
+        val days = Quarantine.daysLeft(entry, now)
+        return when {
+            days <= 0 -> "Deletes next time ChatSweep opens"
+            days == 1L -> "1 day left"
+            else -> "$days days left"
+        }
+    }
+
+    private fun showNotice(text: String) {
+        notice.text = text
+        notice.visibility = TextView.VISIBLE
+    }
+
     private fun confirmPurge() {
-        val count = quarantine.entries().size + quarantine.orphans().size
+        val entries = existingEntries()
+        val orphans = quarantine.orphans()
+        val count = entries.size + orphans.size
         if (count == 0) {
-            summary.text = "Nothing to purge"
+            showNotice("Nothing to delete")
             return
         }
-        val bytes = quarantine.entries().sumOf { it.sizeBytes }
-
+        val bytes = entries.sumOf { it.sizeBytes } + orphans.sumOf { it.length() }
         android.app.AlertDialog.Builder(this)
-            .setTitle("Delete $count files for good?")
-            .setMessage("${Bytes.format(bytes)} leaves the phone. This is the only irreversible action you start.")
+            .setTitle("Delete ${Plurals.files(count)} for good?")
+            .setMessage(
+                "All ${Plurals.files(count)} leave the phone, including ones with days left. " +
+                    "${Bytes.format(bytes)} is reclaimable now. This is the only " +
+                    "irreversible action on your media."
+            )
             .setPositiveButton("Delete") { _, _ ->
-                val purged = quarantine.purgeAll()
+                val before = quarantine.entries().sumOf { it.sizeBytes } +
+                    quarantine.orphans().sumOf { it.length() }
+                quarantine.purgeAll()
+                val after = quarantine.entries().sumOf { it.sizeBytes } +
+                    quarantine.orphans().sumOf { it.length() }
+                val freed = (before - after).coerceAtLeast(0)
                 render()
-                summary.text = "$purged files purged"
-                renderSummary()
+                showNotice("Freed ${Bytes.format(freed)}.")
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
     private fun renderSummary() {
-        val entries = quarantine.entries()
+        val entries = existingEntries()
         val bytes = entries.sumOf { it.sizeBytes }
         val orphans = quarantine.orphans().size
-        val noun = if (entries.size == 1) "file" else "files"
+        val deletable = entries.size + orphans
+
         summary.text = buildString {
-            append("${entries.size} $noun · ${Bytes.format(bytes)} reclaimable · ")
+            append("${Plurals.files(entries.size)} · ${Bytes.format(bytes)} reclaimable · ")
             append("purged $RETENTION_DAYS days after trashing")
             if (purgedOnOpen > 0) append(" · $purgedOnOpen expired purged on open")
             if (orphans > 0) append(" · $orphans unclaimed")
         }
+
+        purgeButton.isEnabled = deletable > 0
+        purgeButton.text = if (deletable == 0) {
+            "Nothing to delete"
+        } else {
+            "Delete ${Plurals.files(deletable)} for good"
+        }
+        purgeCaption.text = if (deletable == 0) {
+            ""
+        } else {
+            "${Bytes.format(bytes)} reclaimable · cannot be undone"
+        }
+        restoreAllButton.isEnabled = entries.isNotEmpty()
     }
 
     /** Proves the move/restore round trip on our own files, never user data. */
@@ -266,8 +356,17 @@ class QuarantineActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun stamp(epochMs: Long): String =
-        SimpleDateFormat("dd MMM HH:mm", Locale.US).format(Date(epochMs))
+    /** Year included only when it differs from now, so an old entry is not "9 Dec". */
+    private fun stamp(epochMs: Long): String {
+        val then = java.util.Calendar.getInstance().apply { timeInMillis = epochMs }
+        val now = java.util.Calendar.getInstance()
+        val pattern = if (then.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR)) {
+            "d MMM HH:mm"
+        } else {
+            "d MMM yyyy"
+        }
+        return SimpleDateFormat(pattern, Locale.US).format(Date(epochMs))
+    }
 
     private companion object {
         /** Single source of truth lives in [Quarantine.RETENTION_MS]. */

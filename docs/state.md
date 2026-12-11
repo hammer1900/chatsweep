@@ -55,7 +55,12 @@ The brief integrates what survived; the appendix records the findings that were
 overruled and why. The two open decisions are closed (restore returns to New;
 cache clear stays irreversible), the glossary now allows "Delete for good",
 and ADR 0006 now sweeps on the X-ray's foreground as well as at process start.
-0.9.6 is ready to build.
+
+0.9.6 is built: `versionCode` 9, 78 JVM tests, 6.5 MB signed
+(`CN=ChatSweep`), every manifest component fully qualified. It is **not tagged**:
+the device pass (item 10) and the video/inset checks are the remaining gate.
+The README and landing-page numbers are updated in the same commit that tags it,
+so `main` never advertises a release that does not exist.
 
 On 2026-12-09 the landing page went live at
 <https://hammer1900.github.io/chatsweep/>, served from `main` / `docs`; the repo
