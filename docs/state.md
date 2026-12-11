@@ -88,7 +88,12 @@ X-ray ordering is explicit: known folders rank by size, and Other is always
 last. It is not reviewable, so leading with it read like a bug (user decision
 2026-12-11; the domain grill had argued for ranking it by size).
 
-The pre-push grills came back NO-GO on 2026-12-11. What was real and fixed:
+The pre-push grills came back NO-GO on 2026-12-11; both are closed. API 30
+(permission denied → gate with no scan; granted → 6 B / 6 files) and API 35
+(target 36, deck → trash → summary → quarantine → purge → `Freed 1 B.`) ran on
+emulators. The ATD images have no system bars, so the API 35 run proves the
+app and layout at 320 dp, not the bar insets; those were checked on the
+reference phone (API 33). What was real and fixed:
 expiry now sweeps on every foreground entry (throttled 30 s), so "the next time
 you open or return to ChatSweep" is true even when recents resumes the deck;
 the irreversibility line names automatic expiry; the summary hero counts only
