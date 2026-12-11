@@ -232,8 +232,8 @@ private fun XrayScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
         Text("X-ray", fontSize = 30.sp, fontWeight = FontWeight.Bold)
@@ -369,7 +369,12 @@ private fun XrayScreen(
         }
         Spacer(Modifier.height(20.dp))
 
-        list.sortedByDescending { it.bytes }.forEach { t ->
+        // Known folders rank by size; Other sits last because there is nothing
+        // to review in it, and leading with it would look like a bug.
+        list.sortedWith(
+            compareBy<FolderTotal> { it.folder == MediaFolder.OTHER }
+                .thenByDescending { it.bytes }
+        ).forEach { t ->
             FolderRow(
                 total = t,
                 overall = totalBytes,

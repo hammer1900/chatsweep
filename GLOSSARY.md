@@ -69,7 +69,8 @@ _Avoid_: empty trash, clean
 
 **X-ray**:
 The screen that ranks media folders by size. It never touches WhatsApp media;
-cache folders can be cleared after a confirmation.
+cache folders can be cleared after a confirmation. The **Other** row, which is
+not reviewable, is always last.
 _Avoid_: dashboard, overview, breakdown
 
 **Deck**:

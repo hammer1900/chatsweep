@@ -30,9 +30,10 @@ no network, dark only. The Views + Media3 deck stays; the X-ray stays Compose.
 3. **Units — decimal (1000).** KB/MB/GB like Android Settings. Display only: no
    scan, storage, hash or decision logic changes; counts unaffected. Sum raw
    bytes, then format once per number.
-4. **"Other" is a synthetic row**, ranked by size like every other row. It is
-   not reviewable, has no clear action, and shows no received/sent/private
-   split — total only.
+4. **"Other" is a synthetic row that always sits last.** Known folders rank by
+   size; Other is not reviewable, has no clear action, and shows no
+   received/sent/private split — total only. Leading the ranking with it read
+   like a bug (user decision, 2026-12-11; overrides the domain grill's "rank it too").
 5. **First run** shows "How it works" once per install, including upgrades from
    0.9.5, and always from Settings. The All Files Access gate waits behind it.
 6. **`Delete for good` is the user-facing phrase** for a purge; "purge" stays
@@ -231,7 +232,7 @@ stale frame.
   folders are known and excluded). Known trees are not walked twice.
   `FolderTotal.detail` carries the per-directory breakdown, capped at the top
   10 by bytes with the remainder aggregated.
-- X-ray: ranked by size among the rows; expanded, lists the unknown directory
+- X-ray: always last, after the size-ranked known folders; expanded, lists the unknown directory
   names and sizes; no split, no Review, no Clear. Header total includes Other.
 - Honesty target is apparent bytes: the device check compares against
   `du -sb` (not bare `du`, which reports blocks in KiB).

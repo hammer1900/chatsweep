@@ -71,6 +71,10 @@ visual design goes to the next Qwen grill. It is not a release blocker.
 It is **not tagged or pushed**. Pushing needs the user's approval, and the
 release commit carries the README and landing-page numbers.
 
+X-ray ordering is explicit: known folders rank by size, and Other is always
+last. It is not reviewable, so leading with it read like a bug (user decision
+2026-12-11; the domain grill had argued for ranking it by size).
+
 On 2026-12-09 the landing page went live at
 <https://hammer1900.github.io/chatsweep/>, served from `main` / `docs`; the repo
 Website field points there. It is plain HTML and CSS and reuses four of the five
