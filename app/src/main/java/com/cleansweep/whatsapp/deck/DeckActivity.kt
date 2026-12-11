@@ -436,12 +436,14 @@ class DeckActivity : Activity() {
             textSize = 15f
             setTextColor(Color.parseColor(ViewStyle.TEXT))
             gravity = Gravity.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         undoCount = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
             gravity = Gravity.CENTER
             visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         undoButton.addView(undoLabel)
         undoButton.addView(undoCount)
