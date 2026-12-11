@@ -13,15 +13,16 @@ press Back, which closes the screen without saying what the visit did.
 ## Decision
 
 A trashed file stays restorable for three days (72 h). Expiry is enforced by a
-sweep at app process start, when the X-ray comes to the foreground, and when
-the Quarantine screen opens; entries older than the window are deleted then.
-There is no scheduler: WorkManager's manifest brings four normal permissions
-into the merged manifest (including `RECEIVE_BOOT_COMPLETED`), and the app asks
-for one permission of its own.
+sweep at app process start and on every foreground entry (any Activity resume,
+throttled to once per 30 s), plus when the Quarantine screen opens; entries
+older than the window are deleted then. There is no scheduler: WorkManager's
+manifest brings four normal permissions into the merged manifest (including
+`RECEIVE_BOOT_COMPLETED`), and the app asks for one permission of its own.
 
-The X-ray sweep is what keeps "deleted the next time ChatSweep opens" true on a
-warm process. Before 0.9.6 only a cold start swept, so an app kept in memory
-could be opened daily and never purge.
+The foreground sweep is what keeps "deleted the next time you open or return to
+ChatSweep" true on a warm process. Before 0.9.6 only a cold start swept, so an
+app kept in memory could be opened daily and never purge; a X-ray-only hook
+left the same gap when recents resumed the deck.
 
 The UI says "purged three days after trashing — the next time ChatSweep opens
 after that", because the next launch is the real trigger. It never claims

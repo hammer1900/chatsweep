@@ -38,10 +38,10 @@ no network, dark only. The Views + Media3 deck stays; the X-ray stays Compose.
    0.9.5, and always from Settings. The All Files Access gate waits behind it.
 6. **`Delete for good` is the user-facing phrase** for a purge; "purge" stays
    the code and domain word. `GLOSSARY.md` is amended in this change, not after.
-7. **Expiry runs on foreground entry**, not only at process start: the
-   `ChatSweepApp` sweep stays, and the X-ray repeats it on resume. "Deleted the
-   next time ChatSweep opens" then stays true on a warm process. ADR 0006 is
-   amended to match.
+7. **Expiry runs on every foreground entry**, not only at process start: the
+   `ChatSweepApp` sweep runs at start and on any Activity resume (throttled to
+   30 s). "Deleted the next time you open or return to ChatSweep" then stays
+   true even when recents resumes the deck. ADR 0006 is amended to match.
 
 ## Work items
 
@@ -68,7 +68,8 @@ constant or the two stamps.
 - Four gates, in order: scan → deck → keep/trash → the amended
   irreversibility line. Then: "A keep is a lease: not asked again for 90
   days."; "A trashed file goes to quarantine for 3 days. After that it is
-  deleted the next time ChatSweep opens."; "No internet permission. No
+  deleted for good the next time you open or return to ChatSweep."; "No
+  internet permission. No
   accounts." **Do not** add "No data leaves the phone": Open-with hands files
   to other apps and feedback leaves by mail (ADR 0007); the claim is false.
 - One primary "Start". Back and Start both count as seen.
@@ -110,7 +111,8 @@ never stacks a second onboarding.
   (`"drag: left trash · right keep · tap: play/pause"`); 0.9.5 has one. The
   stamps still teach the gesture while dragging. Do not replace it.
 
-**Accept:** at 360 dp the dock does not wrap; `Undo · 99+` fits; the size is
+**Accept:** at 360 dp the dock does not wrap; a true count of 128 fits under
+`Undo` at 200% font; the size is
 the brightest text under the card; an empty pile hides the bar.
 
 ### 4. Session summary as a receipt
@@ -142,11 +144,12 @@ sit inside a reclaimable bar; duplicate row absent at 0.
 - Root becomes a vertical `LinearLayout`: header, summary, copy, "Restore
   everything", list `height = 0, weight = 1` inside a `ScrollView`, then the
   purge dock padded by the bottom inset. Purge never scrolls away.
-- Copy: "Gone from WhatsApp, still on the phone. Deleted at the first app start
-  after 3 days."
+- Copy: "Gone from WhatsApp, still on the phone. Deleted for good the next
+  time you open or return to ChatSweep after 3 days."
 - **Rows:** filename 15 sp; second line `"2 days left · 1.4 MB · trashed 9
   Dec"`; Restore on the row. `daysLeft` = ceiling of epoch ms remaining,
-  clamped at 0; 0 shows "Deletes next time ChatSweep opens"; year included
+  clamped at 0; 0 shows "Deletes next time you open or return to ChatSweep";
+  year included
   when it differs from now.
 - **Purge dock:** "Delete N files for good" (`DANGER`), caption `"<bytes>
   reclaimable · cannot be undone"`. N and bytes come from entries whose stored
@@ -155,8 +158,9 @@ sit inside a reclaimable bar; duplicate row absent at 0.
   receipt "Freed <bytes>." (glossary: freed, not cleared).
 - Restore confirmation lives here only: "Restored. It is back in New." The deck
   refreshes state without its own toast.
-- Add `quarantine.purgeExpired(now)` to `XrayActivity.onResume` (background
-  thread), so a warm process still honours "next time ChatSweep opens".
+- The application sweeps on every foreground entry (any Activity resume,
+  throttled to 30 s), so a warm process honours "the next time you open or
+  return to ChatSweep". The X-ray does not need its own hook.
 
 **Accept:** 30 rows keep the dock on screen; a T-0 file reads "Deletes next
 time…"; empty list hides the dock; `purgeExpired` is idempotent.

@@ -106,7 +106,7 @@ Needs JDK 17+ and an Android SDK with platform 36.
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 ./gradlew assembleDebug      # chatsweep-v0.9.6-debug.apk
-./gradlew testDebugUnitTest  # 78 unit tests
+./gradlew testDebugUnitTest  # 79 unit tests
 ```
 
 A release build also needs signing material, which is deliberately not in this

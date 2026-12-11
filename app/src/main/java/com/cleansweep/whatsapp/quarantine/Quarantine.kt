@@ -16,6 +16,9 @@ data class QuarantinedFile(
     val movedAt: Long
 )
 
+/** What a purge actually removed: entries gone and bytes this action deleted. */
+data class PurgeResult(val count: Int, val bytes: Long)
+
 /**
  * The safety net. A "delete" in ChatSweep is a move into here, so the file is
  * gone from WhatsApp's point of view but can be put back for three days.
@@ -183,25 +186,48 @@ class Quarantine(private val root: File) {
     fun purgeExpired(now: Long): Int = purgeOlderThan(now - RETENTION_MS)
 
     /** Delete quarantined files moved at or before [cutoff]. Returns how many went. */
-    fun purgeOlderThan(cutoff: Long): Int = synchronized(LOCK) {
-        var purged = 0
+    fun purgeOlderThan(cutoff: Long): Int = purgeOlderThanResult(cutoff).count
+
+    private fun purgeOlderThanResult(cutoff: Long): PurgeResult = synchronized(LOCK) {
+        var count = 0
+        var bytes = 0L
         for (entry in entries()) {
             if (entry.movedAt > cutoff) continue
             val stored = storedFile(entry.id)
-            // Missing is fine: the bytes are already gone. A failed delete is not:
-            // keep the journal entry so a later sweep can try again, instead of
-            // leaving unclaimed bytes nothing will ever retry.
-            val gone = !stored.exists() || stored.delete()
-            if (gone) {
-                purged++
+            // Missing is fine: the bytes are already gone, so drop the entry but
+            // do not claim them as freed. A failed delete is not fine: keep the
+            // entry so a later sweep can retry.
+            if (!stored.exists()) {
+                removeJournalEntry(entry.id)
+                count++
+                continue
+            }
+            if (stored.delete()) {
+                bytes += entry.sizeBytes
+                count++
                 removeJournalEntry(entry.id)
             }
         }
-        purged
+        PurgeResult(count, bytes)
     }
 
     /** Purge everything: journal entries and files no entry claims. */
-    fun purgeAll(): Int = purgeOlderThan(Long.MAX_VALUE) + purgeOrphans()
+    fun purgeAll(): Int = purgeAllResult().count
+
+    /** Purge everything, reporting only the bytes this call actually deleted. */
+    fun purgeAllResult(): PurgeResult = synchronized(LOCK) {
+        val entries = purgeOlderThanResult(Long.MAX_VALUE)
+        var orphans = 0
+        var orphanBytes = 0L
+        for (file in orphans()) {
+            val size = file.length()
+            if (file.delete()) {
+                orphans++
+                orphanBytes += size
+            }
+        }
+        PurgeResult(entries.count + orphans, entries.bytes + orphanBytes)
+    }
 
     /**
      * Delete unclaimed files. These can only come from an interrupted move, and

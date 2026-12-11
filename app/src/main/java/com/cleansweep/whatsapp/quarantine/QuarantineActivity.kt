@@ -80,8 +80,8 @@ class QuarantineActivity : Activity() {
         root.addView(summary)
 
         root.addView(TextView(this).apply {
-            text = "Gone from WhatsApp, still on the phone. Deleted at the first app " +
-                "start after 3 days."
+            text = "Gone from WhatsApp, still on the phone. Deleted for good the next " +
+                "time you open or return to ChatSweep after 3 days."
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(0, dp(6), 0, dp(14))
@@ -225,7 +225,7 @@ class QuarantineActivity : Activity() {
     private fun daysLeftText(entry: QuarantinedFile, now: Long): String {
         val days = Quarantine.daysLeft(entry, now)
         return when {
-            days <= 0 -> "Deletes next time ChatSweep opens"
+            days <= 0 -> "Deletes next time you open or return to ChatSweep"
             days == 1L -> "1 day left"
             else -> "$days days left"
         }
@@ -246,27 +246,22 @@ class QuarantineActivity : Activity() {
         }
         val bytes = entries.sumOf { it.sizeBytes } + orphans.sumOf { it.length() }
         val message = if (count == 1) {
-            "It leaves the phone now, even though it still has days left. " +
+            "This file is deleted for good now, even if it still has days left. " +
                 "${Bytes.format(bytes)} is reclaimable. This is the only " +
-                "irreversible action on your media."
+                "irreversible action you start on your media."
         } else {
-            "All ${Plurals.files(count)} leave the phone now, even though they " +
+            "All ${Plurals.files(count)} are deleted for good now, even if they " +
                 "still have days left. ${Bytes.format(bytes)} is reclaimable. " +
-                "This is the only irreversible action on your media."
+                "This is the only irreversible action you start on your media."
         }
 
         android.app.AlertDialog.Builder(this)
             .setTitle("Delete ${Plurals.files(count)} for good?")
             .setMessage(message)
             .setPositiveButton("Delete") { _, _ ->
-                val before = existingEntries().sumOf { it.sizeBytes } +
-                    quarantine.orphans().sumOf { it.length() }
-                quarantine.purgeAll()
-                val after = existingEntries().sumOf { it.sizeBytes } +
-                    quarantine.orphans().sumOf { it.length() }
-                val freed = (before - after).coerceAtLeast(0)
+                val result = quarantine.purgeAllResult()
                 render()
-                showNotice("Freed ${Bytes.format(freed)}.")
+                showNotice("Freed ${Bytes.format(result.bytes)}.")
             }
             .setNegativeButton("Cancel", null)
             .show()

@@ -234,4 +234,22 @@ class QuarantineTest {
         assertEquals(0L, Quarantine.daysLeft(entry(now - 3 * day), now))
         assertEquals(0L, Quarantine.daysLeft(entry(now - 30 * day), now))
     }
+
+    @Test
+    fun `purge reports only bytes it actually deleted`() {
+        val q = quarantine().ensure()
+        val first = File(tmp.root, "one.bin").apply { writeBytes(ByteArray(120)) }
+        val second = File(tmp.root, "two.bin").apply { writeBytes(ByteArray(80)) }
+        val kept = q.moveIn(first, 1L)!!
+        val vanished = q.moveIn(second, 2L)!!
+
+        // Bytes already gone must not be claimed as freed.
+        q.storedFile(vanished.id).delete()
+
+        val result = q.purgeAllResult()
+
+        assertEquals(2, result.count)
+        assertEquals(120L, result.bytes)
+        assertFalse(q.storedFile(kept.id).exists())
+    }
 }

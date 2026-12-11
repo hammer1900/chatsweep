@@ -56,7 +56,7 @@ overruled and why. The two open decisions are closed (restore returns to New;
 cache clear stays irreversible), the glossary now allows "Delete for good",
 and ADR 0006 now sweeps on the X-ray's foreground as well as at process start.
 
-0.9.6 is built: `versionCode` 9, 78 JVM tests, 6.5 MB signed
+0.9.6 is built: `versionCode` 9, 79 JVM tests, 6.5 MB signed
 (`CN=ChatSweep`), every manifest component fully qualified. The device pass ran
 on the reference phone (Android 13): all ten reviewable content types open, a
 file moves through trash → quarantine → restore, a manual purge reports the
@@ -87,6 +87,17 @@ release commit carries the README and landing-page numbers.
 X-ray ordering is explicit: known folders rank by size, and Other is always
 last. It is not reviewable, so leading with it read like a bug (user decision
 2026-12-11; the domain grill had argued for ranking it by size).
+
+The pre-push grills came back NO-GO on 2026-12-11. What was real and fixed:
+expiry now sweeps on every foreground entry (throttled 30 s), so "the next time
+you open or return to ChatSweep" is true even when recents resumes the deck;
+the irreversibility line names automatic expiry; the summary hero counts only
+bytes still in quarantine; the Freed receipt counts only bytes this purge
+deleted; onboarding is not marked seen by a rotation or Home; and the X-ray
+re-checks the grant immediately before scanning. The signing certificate
+matches 0.9.5 byte for byte (`4fb1d294…`). The quarantine mutation lock and the
+missing-source restore guard were already in place; those findings were
+overruled with the code that implements them.
 
 On 2026-12-09 the landing page went live at
 <https://hammer1900.github.io/chatsweep/>, served from `main` / `docs`; the repo

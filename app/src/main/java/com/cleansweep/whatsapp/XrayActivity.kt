@@ -61,7 +61,6 @@ import com.cleansweep.whatsapp.deck.DeckActivity
 import com.cleansweep.whatsapp.diagnostics.CrashNote
 import com.cleansweep.whatsapp.diagnostics.CrashReport
 import com.cleansweep.whatsapp.diagnostics.Feedback
-import com.cleansweep.whatsapp.quarantine.Quarantine
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.settings.HowItWorksActivity
 import com.cleansweep.whatsapp.settings.SettingsActivity
@@ -73,7 +72,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.concurrent.thread
 import java.util.Locale
 
 /**
@@ -90,18 +88,6 @@ class XrayActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         permissionEpoch++
-
-        // "Deleted the next time ChatSweep opens" must also hold when Android
-        // kept the process alive: repeat the launch sweep on foreground entry.
-        val quarantineDir = getExternalFilesDir(null)
-        if (quarantineDir != null) {
-            thread(name = "quarantine-sweep") {
-                runCatching {
-                    Quarantine(File(quarantineDir, "quarantine"))
-                        .purgeExpired(System.currentTimeMillis())
-                }
-            }
-        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -218,6 +204,12 @@ private fun XrayScreen(
 
     LaunchedEffect(granted, refresh, onboardingDone) {
         if (!onboardingDone) return@LaunchedEffect
+        // A grant can be revoked between returning from HowItWorks/Settings and
+        // this effect running; never scan on a stale permission state.
+        if (!Environment.isExternalStorageManager()) {
+            granted = false
+            return@LaunchedEffect
+        }
         if (!granted) {
             totals = null
             return@LaunchedEffect

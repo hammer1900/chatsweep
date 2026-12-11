@@ -997,6 +997,13 @@ class DeckActivity : Activity() {
         runCatching { player.pause() }
         clearPlayer()
 
+        // Bytes the user could still get back: a trash undone, purged or swept
+        // since it happened is not reclaimable, whatever the tally saw earlier.
+        val liveTrashed = history.filterIsInstance<HistoryEntry.Trashed>()
+            .filter { quarantine.storedFile(it.quarantined.id).isFile }
+        val trashedBytes = liveTrashed.sumOf { it.quarantined.sizeBytes }
+        val trashedCount = liveTrashed.size
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(28), dp(48), dp(28), dp(28))
@@ -1019,7 +1026,7 @@ class DeckActivity : Activity() {
 
         // One hero number. Kept bytes are never inside a reclaimable figure.
         content.addView(TextView(this).apply {
-            text = Bytes.format(tally.trashedBytes)
+            text = Bytes.format(trashedBytes)
             textSize = 36f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor(ViewStyle.PRIMARY))
@@ -1031,8 +1038,8 @@ class DeckActivity : Activity() {
             setPadding(0, 0, 0, dp(16))
         })
 
-        val decidedBytes = tally.keptBytes + tally.trashedBytes
-        if (tally.trashedCount > 0 && decidedBytes > 0) {
+        val decidedBytes = tally.keptBytes + trashedBytes
+        if (trashedCount > 0 && decidedBytes > 0) {
             val track = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 background = ViewStyle.background(ViewStyle.SURFACE_VARIANT, 4f)
@@ -1044,7 +1051,7 @@ class DeckActivity : Activity() {
             track.addView(
                 fill,
                 LinearLayout.LayoutParams(
-                    0, dp(8), tally.trashedBytes.toFloat() / decidedBytes
+                    0, dp(8), trashedBytes.toFloat() / decidedBytes
                 )
             )
             track.addView(
@@ -1056,7 +1063,7 @@ class DeckActivity : Activity() {
             content.addView(track, block())
             content.addView(TextView(this).apply {
                 text = "${Bytes.format(decidedBytes)} decided this session · " +
-                    "${Bytes.format(tally.trashedBytes)} reclaimable"
+                    "${Bytes.format(trashedBytes)} trashed"
                 textSize = 11f
                 setTextColor(Color.parseColor(ViewStyle.MUTED))
                 setPadding(0, dp(6), 0, dp(10))
@@ -1067,8 +1074,8 @@ class DeckActivity : Activity() {
         if (tally.keptCount > 0) {
             content.addView(summaryLine("Kept", "${tally.keptCount} · 90-day lease"))
         }
-        if (tally.trashedCount > 0) {
-            content.addView(summaryLine("Trashed", "${tally.trashedCount} · quarantine"))
+        if (trashedCount > 0) {
+            content.addView(summaryLine("Trashed", "${trashedCount} · quarantine"))
         }
         if (tally.duplicateCount > 0) {
             content.addView(
@@ -1080,9 +1087,10 @@ class DeckActivity : Activity() {
         }
 
         content.addView(TextView(this).apply {
-            text = if (tally.trashedCount > 0) {
+            text = if (trashedCount > 0) {
                 "Trashed files are purged automatically ${retentionDays()} days after " +
-                    "trashing — the next time ChatSweep opens after that. They can be " +
+                    "trashing — the next time you open or return to ChatSweep after " +
+                    "that. They can be " +
                     "restored from Quarantine until then."
             } else {
                 "Nothing was trashed this visit. Kept files are on a 90-day lease and " +
@@ -1095,7 +1103,7 @@ class DeckActivity : Activity() {
         })
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        if (tally.trashedCount > 0) {
+        if (trashedCount > 0) {
             actions.addView(
                 ViewStyle.button(this, "Open quarantine", ViewStyle.Kind.NEUTRAL) {
                     startActivity(Intent(this@DeckActivity, QuarantineActivity::class.java))

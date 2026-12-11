@@ -58,12 +58,12 @@ _Avoid_: reclaimed, cleared
 **Quarantine**:
 This app's own holding folder, where trashed files sit for three days before an
 automatic purge, so a mistake can be undone. Files older than three days are
-removed the next time the app starts.
+removed the next time the app is opened or returned to.
 _Avoid_: trash, bin, holding area, backup
 
 **Purge**:
 Permanent removal of files from quarantine. The red button does it now; the
-three-day expiry does it at the next app start.
+three-day expiry does it at the next open or return to the app.
 The button says *Delete for good*; "purge" stays the code and domain word.
 _Avoid_: empty trash, clean
 

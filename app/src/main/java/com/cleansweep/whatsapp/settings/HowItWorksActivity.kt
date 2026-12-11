@@ -22,8 +22,9 @@ import com.cleansweep.whatsapp.ui.ViewStyle
  * claim about data leaving the phone, because Open-with and a feedback draft the
  * user sends both involve other apps.
  *
- * The seen flag is written in [onPause] as well as on Start, so Back, Home and a
- * process kill all count as seen exactly once.
+ * The seen flag is written on Start and on Back (finish), not on a rotation or
+ * a trip to the home screen: turning the phone must not swallow the one-time
+ * explanation.
  */
 class HowItWorksActivity : Activity() {
 
@@ -58,11 +59,12 @@ class HowItWorksActivity : Activity() {
         step(root, 2, "Review", "One file at a time, oldest first. A keep is a lease: " +
             "the file stays where it is and is not asked about again for 90 days.")
         step(root, 3, "Trash", "A trashed file goes to quarantine for 3 days. After " +
-            "that it is deleted the next time ChatSweep opens. You can restore it " +
-            "until then.")
-        step(root, 4, "Delete for good", "Purging quarantine is the only irreversible " +
-            "action on your media. Clearing cache is also irreversible, but it only " +
-            "touches regenerable cache.")
+            "that it is deleted for good the next time you open or return to " +
+            "ChatSweep. You can restore it until then.")
+        step(root, 4, "Delete for good", "Deleting for good is the only irreversible " +
+            "action you start. Quarantine also deletes itself 3 days after a trash, " +
+            "so restore before then. Clearing cache is irreversible too, but cache " +
+            "is regenerable.")
 
         root.addView(TextView(this).apply {
             text = "No internet permission. No accounts."
@@ -79,6 +81,7 @@ class HowItWorksActivity : Activity() {
         })
 
         root.addView(ViewStyle.button(this, "Start", ViewStyle.Kind.PRIMARY) {
+            markSeen(this)
             finish()
         }, ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
 
@@ -105,7 +108,8 @@ class HowItWorksActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        markSeen(this)
+        // Back sets isFinishing; a rotation or Home does not.
+        if (isFinishing) markSeen(this)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
