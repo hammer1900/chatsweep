@@ -33,8 +33,8 @@ installs. Display name, README and store listings say ChatSweep.
 ## Where we are
 
 0.9.6 is released (2026-12-11): the look, first run, honest totals, decimal
-units, the expiry trigger fix and the audit from 0.9.5. The store screenshots
-and README clip are pushed to `main`. The Orion description was updated on
+units, the expiry trigger fix and the audit from 0.9.5. The four store
+screenshots are pushed to `main`; the README clip still shows 0.9.5. The Orion description was updated on
 2026-12-07 for 0.9.5; the 0.9.6 metadata and screenshot update is still to be
 filed through the store client, because the listing keeps serving cached
 images.
@@ -106,7 +106,7 @@ overruled with the code that implements them.
 
 On 2026-12-09 the landing page went live at
 <https://hammer1900.github.io/chatsweep/>, served from `main` / `docs`; the repo
-Website field points there. It is plain HTML and CSS and reuses four of the five
+Website field points there. It is plain HTML and CSS and reuses all four
 store screenshots.
 
 On 2026-12-08 the F-Droid path was reviewed. IzzyOnDroid is out (ADR 0005).
@@ -124,11 +124,14 @@ robustness gaps, and the exact-copy mode.
    size and screenshots. Client flow: app detail → three dots → **App Update
    Request**, one field per request, roughly three hours apart. Description and
    the new behaviour (decimal units, restore to New, expiry on open/return)
-   first; then re-file the five image URLs with `?v=2` so the cache drops.
+   first; then re-file the four image URLs with `?v=2` so the cache drops.
    Never a new submission. Template: `../store-submission.md`.
 2. **Store and site screenshots → 0.9.6 look.** `docs/images/` and the
    `fastlane` captures still show 0.9.5. Recapture from the demo root only,
    record provenance, and publish nothing until the user approves the images.
+   The set is four: X-ray, deck video, deck images, quarantine. Settings is
+   deliberately dropped because 0.9.6 prints the feedback address on that
+   screen; the address must not appear in a store image.
 
 ## Build
 
@@ -199,7 +202,7 @@ the photos endorse ChatSweep.
 legacy square/round mipmaps and the 512 px store icon from that source. The
 shipped mark is a mint tile (`#9BE3B8`) with the glyph in `#0F1113`.
 
-The five `docs/images/` store screenshots and the README clip are captured from
+The four `docs/images/` store screenshots and the README clip are captured from
 `demo-media/` on the debug demo root, so they contain no real media or storage
 numbers. The `fastlane` copies are older real-device captures, not the demo-root
 set; they must be replaced before any F-Droid listing uses them, and they remain
@@ -211,7 +214,7 @@ in the public history.
 `docs` at <https://hammer1900.github.io/chatsweep/>. The repo Website field
 points there. It is plain HTML and CSS with no build step. `docs/tokens.css`
 holds the palette and the self-hosted fonts in `docs/fonts/` (OFL);
-`docs/site.css` holds the page. It reuses four of the five store screenshots.
+`docs/site.css` holds the page. It reuses all four store screenshots.
 
 Per release, update the version, the APK size, the filename in the signature
 command, and replace the screenshots. The page is not generated from this file.
@@ -237,7 +240,7 @@ F-Droid readiness is a background track: stable Gradle (8.14.7), clean
 `fastlane` captures, changelog discipline. No `fdroiddata` recipe, RFP or
 reproducible-build work until filing.
 
-Orion serves the five screenshots from `main/docs/images/`. Replacing those
+Orion serves the four screenshots from `main/docs/images/`. Replacing those
 files is supposed to update the live listing without a request, but after the
 0.9.5 replacement the store still served the old images, even after the client's
 data was cleared, so a cache keyed by the unchanged URLs is suspected. The plan
@@ -249,7 +252,7 @@ payload; the maintainer applies `approved` and runs the workflow. Do not open a
 manual "App Update" issue or a second submission.
 
 Description request #4203 was applied on 2026-12-07 and is closed; `apps.json`
-now carries the 0.9.5 text. The screenshot update is not filed yet: the five
+now carries the 0.9.5 text. The screenshot update is not filed yet: the four
 URLs need a `?v=2` query so the store stops serving the cached images. File it
 through the client when the phone is back. One field per request, and roughly
 three hours between requests.
@@ -260,18 +263,23 @@ Orion mechanics and the submission JSON template live in `../store-submission.md
 
 Ranked roughly by value:
 
-1. An "Other" row in the X-ray when the known folders do not add up to the
+1. **First change when the next version starts.** Settings prints the
+   feedback address in the "Builds a draft for …" line. Remove that line so the
+   address exists only inside the mailto intent; the user still sees it in their
+   mail app after pressing Send feedback. 0.9.6 already displays it, so the fix
+   waits for the next release.
+2. An "Other" row in the X-ray when the known folders do not add up to the
    directory total. `AI Media` / `WhatsApp AI Media` are on the reference device
    and are not in the scanner.
-2. All Files Access: fixed 2026-12-07 (`0972294`). A cold launch is gated by
+3. All Files Access: fixed 2026-12-07 (`0972294`). A cold launch is gated by
    the X-ray; the deck now shows a permission state instead of a false "caught
    up", and the X-ray re-reads the grant on resume. Ships in 0.9.6.
-3. Device pass for every reviewable content type, not just Video and Images.
+4. Device pass for every reviewable content type, not just Video and Images.
    Untested: Documents, Audio, Voice notes, Video notes, GIFs, Stickers,
    Wallpaper, Profile photos. The debug root can hold one dummy file per folder.
-4. Internationalisation: strings are still hardcoded in Kotlin.
-5. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
-6. Decide deliberately about Google Play, rather than drifting into it.
+5. Internationalisation: strings are still hardcoded in Kotlin.
+6. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
+7. Decide deliberately about Google Play, rather than drifting into it.
 
 ## Next
 
