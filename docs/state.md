@@ -118,6 +118,18 @@ The app's core loop works: scan, deck, quarantine, expiry, restore, undo,
 feedback. What remains is presentation, the session flow, three known
 robustness gaps, and the exact-copy mode.
 
+## Next thread
+
+1. **Orion → 0.9.6.** The live listing still serves the 0.9.5 description,
+   size and screenshots. Client flow: app detail → three dots → **App Update
+   Request**, one field per request, roughly three hours apart. Description and
+   the new behaviour (decimal units, restore to New, expiry on open/return)
+   first; then re-file the five image URLs with `?v=2` so the cache drops.
+   Never a new submission. Template: `../store-submission.md`.
+2. **Store and site screenshots → 0.9.6 look.** `docs/images/` and the
+   `fastlane` captures still show 0.9.5. Recapture from the demo root only,
+   record provenance, and publish nothing until the user approves the images.
+
 ## Build
 
 ```sh
@@ -216,7 +228,7 @@ action.
 | Channel | State |
 |---|---|
 | GitHub releases | live, 0.9.6 |
-| Orion Store | live since 2026-12-06, issue #4035 closed |
+| Orion Store | live since 2026-12-06; serving 0.9.5 metadata, 0.9.6 update pending |
 | IzzyOnDroid | ruled out — see ADR 0005 |
 | F-Droid | parked; earliest 2027-03-03; recipe at filing |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
