@@ -7,8 +7,9 @@ then lets you clear it one file at a time, without guessing.
 [![License](https://img.shields.io/github/license/hammer1900/chatsweep?label=license)](LICENSE)
 [![Platform](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](#install)
 
-[**Download the latest APK**](https://github.com/hammer1900/chatsweep/releases/latest)
-· Android 11+ · 6.5 MB · signed
+[**Install from Orion Store**](https://orionstore.pages.dev)
+· [latest APK](https://github.com/hammer1900/chatsweep/releases/latest)
+· Android 11+ · 6.6 MB · signed
 
 ![ChatSweep](docs/images/hero.png)
 
@@ -18,21 +19,25 @@ then lets you clear it one file at a time, without guessing.
 |---|---|---|
 | ![X-ray](docs/images/01-xray.png) | ![Deck](docs/images/02-deck-video.png) | ![Quarantine](docs/images/04-quarantine.png) |
 
-**Status:** 0.9.6, signed release on GitHub. Website:
+**Status:** 0.9.7, signed release on GitHub. Website:
 <https://hammer1900.github.io/chatsweep/>. Orion listing is live; F-Droid is
 planned after 2027-03-03. Current state, build and release ritual:
 [`docs/state.md`](docs/state.md).
 
 ## Install
 
-Download the signed APK from the
+**Orion Store** is the easiest way: install the store from
+<https://orionstore.pages.dev>, find ChatSweep, and it updates itself from this
+repository's releases. No account, no Play Store.
+
+Or download the signed APK from the
 [latest release](https://github.com/hammer1900/chatsweep/releases/latest).
 Android 11 or newer; no Play Store, no account.
 
 The release is signed by `CN=ChatSweep`. To check a download:
 
 ```sh
-apksigner verify --print-certs chatsweep-v0.9.6-release.apk
+apksigner verify --print-certs chatsweep-v0.9.7-release.apk
 ```
 
 ## See it move
@@ -45,11 +50,13 @@ The clip uses generated demo media, not anyone's files.
 ## What it does
 
 - **X-ray** — ranks WhatsApp's media folders by size, and shows how each splits
-  into received / sent / private. Read-only for media; cache folders can be
-  cleared after a confirmation.
-- **Deck** — one file at a time, oldest first. Drag left to trash, right to keep,
-  tap to play. Two piles: files you have not seen, and files whose keep has
-  expired. Done shows what the visit did.
+  into received / sent / private. Each non-empty section can start its own
+  review, with the whole folder still one tap away. Read-only for media; cache
+  folders can be cleared after a confirmation.
+- **Deck** — one file at a time, **Oldest first** or **Largest first**. Drag
+  left to trash, right to keep (a red or green frame follows the drag), tap to
+  play. Two piles: files you have not seen, and files whose keep has expired.
+  Done shows what the visit did.
 - **Quarantine** — trashed files are moved here, not deleted. Undo puts them
   back; anything older than three days is deleted automatically the next time
   the app starts, or you can purge now.
@@ -105,8 +112,8 @@ Needs JDK 17+ and an Android SDK with platform 36.
 
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew assembleDebug      # chatsweep-v0.9.6-debug.apk
-./gradlew testDebugUnitTest  # 79 unit tests
+./gradlew assembleDebug      # chatsweep-v0.9.7-debug-debug.apk
+./gradlew testDebugUnitTest  # 83 unit tests
 ```
 
 A release build also needs signing material, which is deliberately not in this

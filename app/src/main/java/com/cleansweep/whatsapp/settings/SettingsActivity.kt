@@ -85,8 +85,8 @@ class SettingsActivity : Activity() {
         }
         root.addView(feedbackButton, block())
         root.addView(TextView(this).apply {
-            text = "Builds a draft for ${Feedback.ADDRESS}. Nothing is sent until " +
-                "you press send in your mail app. ChatSweep has no internet permission."
+            text = "Nothing is sent until you press send in your mail app. " +
+                "ChatSweep has no internet permission."
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(0, dp(4), 0, dp(16))
@@ -132,7 +132,7 @@ class SettingsActivity : Activity() {
         }
 
         android.app.AlertDialog.Builder(this)
-            .setTitle("Forget $total decisions?")
+            .setTitle("Forget ${Plurals.decisions(total)}?")
             .setMessage(
                 "Every file becomes reviewable again, including ones you kept. " +
                     "No file is deleted or moved. Nothing leaves quarantine.\n\n" +

@@ -2,10 +2,14 @@ package com.cleansweep.whatsapp.deck
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -39,6 +43,8 @@ import com.cleansweep.whatsapp.Bytes
 import com.cleansweep.whatsapp.MediaFile
 import com.cleansweep.whatsapp.MediaFolder
 import com.cleansweep.whatsapp.Section
+import com.cleansweep.whatsapp.DeckOrder
+import com.cleansweep.whatsapp.ReviewOrder
 import com.cleansweep.whatsapp.WhatsAppScanner
 import com.cleansweep.whatsapp.WhatsAppStorage
 import com.cleansweep.whatsapp.decisions.Decision
@@ -81,6 +87,8 @@ class DeckActivity : Activity() {
     private lateinit var duplicates: DuplicateIndex
     private lateinit var quarantine: Quarantine
     private lateinit var folder: MediaFolder
+    private var sectionFilter: Section? = null
+    private lateinit var order: ReviewOrder
 
     private enum class Pile { NEW, REVISIT }
 
@@ -148,8 +156,10 @@ class DeckActivity : Activity() {
     private lateinit var keepButton: Button
     private lateinit var emptyButton: Button
     private lateinit var doneButton: Button
-    private lateinit var trashStamp: TextView
-    private lateinit var keepStamp: TextView
+    private lateinit var dragGlow: DragGlowView
+
+    private val trashGlowColor: Int = Color.parseColor(ViewStyle.DANGER_TEXT)
+    private val keepGlowColor: Int = Color.parseColor(ViewStyle.PRIMARY)
 
     private val tally = SessionTally()
     private var summaryDialog: Dialog? = null
@@ -184,6 +194,10 @@ class DeckActivity : Activity() {
         folder = runCatching {
             MediaFolder.valueOf(intent?.getStringExtra(EXTRA_FOLDER) ?: MediaFolder.VIDEO.name)
         }.getOrDefault(MediaFolder.VIDEO)
+        sectionFilter = intent?.getStringExtra(EXTRA_SECTION)?.let {
+            runCatching { Section.valueOf(it) }.getOrNull()
+        }
+        order = ReviewOrder.parse(intent?.getStringExtra(EXTRA_ORDER))
         decisions = DecisionStore.shared(File(filesDir, "decisions.tsv"))
         duplicates = DuplicateIndex.shared(File(filesDir, "kept-hashes.tsv"))
         val externalRoot = getExternalFilesDir(null)
@@ -236,6 +250,30 @@ class DeckActivity : Activity() {
         )
         root.addView(headerRow)
         header.text = "Scanning ${folder.label}…"
+
+        positionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = ViewStyle.background(ViewStyle.SURFACE_VARIANT, 2f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(4)
+            ).apply {
+                topMargin = dp(8)
+            }
+        }
+        positionFill = View(this).apply {
+            background = ViewStyle.background(ViewStyle.PRIMARY, 2f)
+        }
+        positionRest = View(this)
+        positionBar.addView(
+            positionFill,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0f)
+        )
+        positionBar.addView(
+            positionRest,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        )
+        positionBar.visibility = View.GONE
+        root.addView(positionBar)
 
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -298,31 +336,8 @@ class DeckActivity : Activity() {
         }
         card.addView(placeholder, matchParent())
 
-        trashStamp = stamp("TRASH", Color.parseColor("#FF5252")).apply {
-            rotation = -14f
-            alpha = 0f
-        }
-        card.addView(
-            trashStamp,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.START
-            ).apply { setMargins(36, 36, 0, 0) }
-        )
-
-        keepStamp = stamp("KEEP", Color.parseColor("#69F0AE")).apply {
-            rotation = 14f
-            alpha = 0f
-        }
-        card.addView(
-            keepStamp,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.END
-            ).apply { setMargins(0, 36, 36, 0) }
-        )
+        dragGlow = DragGlowView(this).apply { alpha = 0f }
+        card.addView(dragGlow, matchParent())
 
         root.addView(card)
 
@@ -345,46 +360,17 @@ class DeckActivity : Activity() {
         caption.visibility = View.GONE
         root.addView(caption)
 
-        positionBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = ViewStyle.background(ViewStyle.SURFACE_VARIANT, 2f)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(4)
-            ).apply {
-                topMargin = dp(10)
-                bottomMargin = dp(12)
-            }
-        }
-        positionFill = View(this).apply {
-            background = ViewStyle.background(ViewStyle.PRIMARY, 2f)
-        }
-        positionRest = View(this)
-        positionBar.addView(
-            positionFill,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0f)
-        )
-        positionBar.addView(
-            positionRest,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-        )
-        positionBar.visibility = View.GONE
-        root.addView(positionBar)
-
-        playerMessage = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.parseColor(ViewStyle.WARNING))
-            setPadding(0, 6, 0, 6)
-            visibility = View.GONE
-        }
-        root.addView(playerMessage)
-
+        // The queue bar vacated this slot; the scrubber takes it so a finger
+        // leaving the timeline is still above Trash/Keep on the dock.
         transport = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 4, 0, 4)
+            setPadding(0, 0, 0, dp(8))
         }
         seekBar = SeekBar(this).apply {
             max = 1000
+            minimumHeight = dp(48)
+            contentDescription = "Seek position"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (!fromUser) return
@@ -402,9 +388,18 @@ class DeckActivity : Activity() {
             setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(dp(10), 0, 0, 0)
         }
-        transport.addView(seekBar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        transport.addView(seekBar, LinearLayout.LayoutParams(0, dp(48), 1f))
         transport.addView(timeText)
+        transport.visibility = View.GONE
         root.addView(transport)
+
+        playerMessage = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.WARNING))
+            setPadding(0, 6, 0, 6)
+            visibility = View.GONE
+        }
+        root.addView(playerMessage)
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
@@ -499,7 +494,7 @@ class DeckActivity : Activity() {
                 val dx = ev.x - downX
                 card.translationX = dx
                 card.rotation = (dx / card.width.coerceAtLeast(1)) * MAX_ROTATION
-                showStamps(dx)
+                showDragGlow(dx)
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (tracking) {
@@ -552,27 +547,21 @@ class DeckActivity : Activity() {
 
     private fun springBack() {
         card.animate().translationX(0f).rotation(0f).setDuration(SPRING_MS).start()
-        trashStamp.animate().alpha(0f).setDuration(SPRING_MS).start()
-        keepStamp.animate().alpha(0f).setDuration(SPRING_MS).start()
+        dragGlow.animate().alpha(0f).setDuration(SPRING_MS).start()
     }
 
     private fun resetCard() {
         card.translationX = 0f
         card.rotation = 0f
-        trashStamp.alpha = 0f
-        keepStamp.alpha = 0f
+        dragGlow.animate().cancel()
+        dragGlow.alpha = 0f
     }
 
-    private fun showStamps(dx: Float) {
+    private fun showDragGlow(dx: Float) {
         val threshold = card.width.coerceAtLeast(1) * DRAG_COMMIT
         val strength = (abs(dx) / threshold).coerceIn(0f, 1f)
-        if (dx < 0) {
-            trashStamp.alpha = strength
-            keepStamp.alpha = 0f
-        } else {
-            keepStamp.alpha = strength
-            trashStamp.alpha = 0f
-        }
+        dragGlow.setGlowColor(if (dx < 0) trashGlowColor else keepGlowColor)
+        dragGlow.alpha = strength
     }
 
     // ------------------------------------------------------------------ queues
@@ -609,7 +598,10 @@ class DeckActivity : Activity() {
             return
         }
         noAccess = false
-        val all = WhatsAppScanner(mediaRoot).files(folder)
+        val all = DeckOrder.sort(
+            DeckOrder.filter(WhatsAppScanner(mediaRoot).files(folder), sectionFilter),
+            order
+        )
         val now = System.currentTimeMillis()
         val fresh = ArrayList<MediaFile>()
         val older = ArrayList<MediaFile>()
@@ -659,7 +651,10 @@ class DeckActivity : Activity() {
             return
         }
 
-        header.text = "${folder.label} · ${sectionLabel(current.section)}"
+        header.text = "${folder.label} · ${sectionLabel(current.section)} · ${order.shortLabel}"
+        header.contentDescription =
+            "${folder.label}, ${sectionLabel(current.section)}, ${order.label}, " +
+                "${currentIndex() + 1} of ${currentList().size}"
         caption.visibility = View.VISIBLE
         positionBar.visibility = View.VISIBLE
         sizeLabel.text = Bytes.format(current.sizeBytes)
@@ -687,7 +682,12 @@ class DeckActivity : Activity() {
     }
 
     private fun showEmpty() {
-        header.text = if (folder.label.isEmpty()) "Done" else "Nothing left in ${folder.label}"
+        val scope = buildString {
+            append(folder.label)
+            sectionFilter?.let { append(" · ${sectionLabel(it)}") }
+        }
+        header.text = if (folder.label.isEmpty()) "Done" else "Nothing left in $scope"
+        header.contentDescription = header.text
         caption.visibility = View.GONE
         positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
@@ -719,6 +719,7 @@ class DeckActivity : Activity() {
         clearPlayer()
         resetCard()
         header.text = "All Files Access is off"
+        header.contentDescription = header.text
         caption.visibility = View.GONE
         positionBar.visibility = View.GONE
         duplicateHint.visibility = View.GONE
@@ -1010,8 +1011,13 @@ class DeckActivity : Activity() {
             setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
 
+        val summaryScope = buildString {
+            append("This visit · ").append(folder.label)
+            sectionFilter?.let { append(" · ").append(sectionLabel(it)) }
+            append(" · ").append(order.shortLabel)
+        }
         content.addView(TextView(this).apply {
-            text = "This visit · ${folder.label}"
+            text = summaryScope
             textSize = 12f
             letterSpacing = 0.08f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
@@ -1510,16 +1516,6 @@ class DeckActivity : Activity() {
         setPadding(0, dp(8), dp(32), dp(8))
     }
 
-    private fun stamp(text: String, color: Int): TextView = TextView(this).apply {
-        this.text = text
-        setTextColor(color)
-        textSize = 30f
-        typeface = Typeface.DEFAULT_BOLD
-        letterSpacing = 0.12f
-        setPadding(28, 12, 28, 12)
-        setBackgroundColor((color and 0x00FFFFFF) or 0x22000000)
-    }
-
     private fun matchParent() = FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.MATCH_PARENT
@@ -1550,6 +1546,8 @@ class DeckActivity : Activity() {
 
     private companion object {
         const val EXTRA_FOLDER = "folder"
+        const val EXTRA_SECTION = "section"
+        const val EXTRA_ORDER = "order"
         const val EXTRA_ROOT = "root"
         const val MAX_ROTATION = 11f
         const val DRAG_COMMIT = 0.28f
@@ -1560,5 +1558,66 @@ class DeckActivity : Activity() {
         const val SPRING_MS = 160L
         const val TARGET_PX = 1080
         const val ID3_LIMIT = 1_000_000
+    }
+}
+
+/**
+ * Red/green drag confirmation drawn over the media. Layered strokes give a
+ * soft falloff without RenderEffect (API 31+) or blur mask filters that hardware
+ * canvases ignore. The view is decoration only: never clickable or focusable.
+ */
+private class DragGlowView(context: Context) : View(context) {
+
+    private val outerWidth = 14f * resources.displayMetrics.density
+    private val midWidth = 7f * resources.displayMetrics.density
+    private val coreWidth = 2f * resources.displayMetrics.density
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val rect = RectF()
+    private var glowColor = Color.TRANSPARENT
+
+    init {
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setWillNotDraw(false)
+    }
+
+    fun setGlowColor(color: Int) {
+        if (glowColor != color) {
+            glowColor = color
+            invalidate()
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (glowColor == Color.TRANSPARENT || width == 0 || height == 0) return
+        drawBand(canvas, outerWidth, 70)
+        drawBand(canvas, midWidth, 125)
+        drawCore(canvas)
+    }
+
+    private fun drawBand(canvas: Canvas, strokeWidth: Float, alpha: Int) {
+        val half = strokeWidth / 2f
+        rect.set(half, half, width - half, height - half)
+        glowPaint.strokeWidth = strokeWidth
+        glowPaint.color = Color.argb(
+            alpha, Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)
+        )
+        canvas.drawRoundRect(rect, 0f, 0f, glowPaint)
+    }
+
+    private fun drawCore(canvas: Canvas) {
+        val half = coreWidth / 2f
+        rect.set(half, half, width - half, height - half)
+        corePaint.strokeWidth = coreWidth
+        corePaint.color = glowColor
+        canvas.drawRoundRect(rect, 0f, 0f, corePaint)
     }
 }

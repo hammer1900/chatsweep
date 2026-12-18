@@ -3,6 +3,7 @@ package com.cleansweep.whatsapp
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,18 +28,17 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,7 +70,9 @@ import com.cleansweep.whatsapp.ui.ChatSweepTheme
 import com.cleansweep.whatsapp.ui.Plurals
 import com.cleansweep.whatsapp.ui.StateBlock
 import com.cleansweep.whatsapp.ui.StateCopy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -85,9 +89,14 @@ class XrayActivity : ComponentActivity() {
     /** Bumped on every resume so the screen can re-read the All Files Access grant. */
     private var permissionEpoch by mutableStateOf(0)
 
+    /** Bumped after the first resume so returning re-counts instead of showing stale totals. */
+    private var resumeEpoch by mutableStateOf(0)
+    private var resumedOnce = false
+
     override fun onResume() {
         super.onResume()
         permissionEpoch++
+        if (resumedOnce) resumeEpoch++ else resumedOnce = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,6 +122,7 @@ class XrayActivity : ComponentActivity() {
                         mediaRoot = mediaRoot,
                         rootOverride = rootOverride,
                         permissionEpoch = permissionEpoch,
+                        resumeEpoch = resumeEpoch,
                         onOpenSettings = {
                             val app = Intent(
                                 Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -155,11 +165,20 @@ class XrayActivity : ComponentActivity() {
     }
 }
 
+private data class ReviewScope(val folder: MediaFolder, val section: Section?)
+
+private fun sectionUiLabel(section: Section): String = when (section) {
+    Section.ROOT -> "Received"
+    Section.SENT -> "Sent"
+    Section.PRIVATE -> "Private"
+}
+
 @Composable
 private fun XrayScreen(
     mediaRoot: File,
     rootOverride: String?,
     permissionEpoch: Int,
+    resumeEpoch: Int,
     onOpenSettings: () -> Unit,
     crash: CrashReport?,
     onCrashHandled: (Long) -> Unit
@@ -175,6 +194,10 @@ private fun XrayScreen(
     var clearing by remember { mutableStateOf<MediaFolder?>(null) }
     var report by remember { mutableStateOf(crash) }
     val scope = rememberCoroutineScope()
+    val prefs = remember(context) { context.getSharedPreferences("session", Context.MODE_PRIVATE) }
+    var lastOrder by remember { mutableStateOf(ReviewOrder.parse(prefs.getString("order", null))) }
+    var chosenOrder by remember { mutableStateOf(lastOrder) }
+    var reviewScope by remember { mutableStateOf<ReviewScope?>(null) }
 
     // First run: hold the scan and the permission gate until "How it works" is
     // done. A warm process (or a rotation behind the activity) must not launch
@@ -202,26 +225,48 @@ private fun XrayScreen(
         if (now != granted) granted = now
     }
 
-    LaunchedEffect(granted, refresh, onboardingDone) {
+    LaunchedEffect(granted, refresh, onboardingDone, resumeEpoch) {
         if (!onboardingDone) return@LaunchedEffect
         // A grant can be revoked between returning from HowItWorks/Settings and
         // this effect running; never scan on a stale permission state.
         if (!Environment.isExternalStorageManager()) {
             granted = false
+            scanning = false
             return@LaunchedEffect
         }
         if (!granted) {
             totals = null
+            scanning = false
             return@LaunchedEffect
         }
         scanning = true
         failed = false
+        val job = coroutineContext[Job]
+        val deadline = SystemClock.elapsedRealtime() + SCAN_TIMEOUT_MS
         val result = withContext(Dispatchers.IO) {
-            runCatching { WhatsAppScanner(mediaRoot).scanAll() }
+            try {
+                Result.success(
+                    WhatsAppScanner(mediaRoot).scanAll {
+                        if (job?.isActive != true) throw CancellationException("cancelled")
+                        if (SystemClock.elapsedRealtime() > deadline) {
+                            throw IllegalStateException("scan timed out")
+                        }
+                    }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
         }
-        totals = result.getOrNull()
-        failed = result.isFailure
         scanning = false
+        result.fold(
+            onSuccess = {
+                totals = it
+                failed = false
+            },
+            onFailure = { failed = true }
+        )
     }
 
     Column(
@@ -276,19 +321,18 @@ private fun XrayScreen(
             return@Column
         }
 
-        if (failed) {
-            StateBlock(
-                title = "Could not read",
-                body = StateCopy.ERROR,
-                actionLabel = "Retry",
-                onAction = { failed = false; refresh++ }
-            )
-            return@Column
-        }
-
         val list = totals
         if (list == null) {
-            StateBlock(title = StateCopy.LOADING, body = "Counting WhatsApp's folders.")
+            if (failed) {
+                StateBlock(
+                    title = "Could not read",
+                    body = StateCopy.ERROR,
+                    actionLabel = "Retry",
+                    onAction = { failed = false; refresh++ }
+                )
+            } else {
+                StateBlock(title = StateCopy.LOADING, body = "Counting WhatsApp's folders.")
+            }
             return@Column
         }
 
@@ -296,71 +340,58 @@ private fun XrayScreen(
         val totalFiles = list.sumOf { it.files }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (scanning) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "scanning…",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                Text(
-                    "${Bytes.format(totalBytes)} in ${Plurals.files(totalFiles)}",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            Text(
+                "${Bytes.format(totalBytes)} in ${Plurals.files(totalFiles)}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (failed && !scanning) {
+            Text(
+                "Couldn't refresh",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
         Spacer(Modifier.height(6.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(end = 20.dp),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
-        ) {
-            Text(
-                "settings",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable {
-                        context.startActivity(Intent(context, SettingsActivity::class.java))
-                    }
-                    .padding(end = 20.dp, top = 16.dp, bottom = 16.dp)
-            )
-            Text(
-                "quarantine",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable {
-                        context.startActivity(
-                            Intent(context, QuarantineActivity::class.java)
-                        )
-                    }
-                    .padding(end = 20.dp, top = 16.dp, bottom = 16.dp)
-            )
-            Text(
-                if (scanning) "scanning…" else "rescan",
-                fontSize = 12.sp,
-                color = if (scanning) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier
-                    .clickable(enabled = !scanning) { refresh++ }
-                    .padding(top = 16.dp, bottom = 16.dp)
-            )
+        val largeFont = LocalDensity.current.fontScale >= 1.5f
+        if (largeFont) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                XrayLink("settings", endPadding = 0) {
+                    context.startActivity(Intent(context, SettingsActivity::class.java))
+                }
+                XrayLink("quarantine", endPadding = 0) {
+                    context.startActivity(Intent(context, QuarantineActivity::class.java))
+                }
+                XrayLink(
+                    if (scanning) "refreshing…" else "rescan",
+                    enabled = !scanning,
+                    endPadding = 0
+                ) { refresh++ }
+            }
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(end = 20.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+            ) {
+                XrayLink("settings", endPadding = 20) {
+                    context.startActivity(Intent(context, SettingsActivity::class.java))
+                }
+                XrayLink("quarantine", endPadding = 20) {
+                    context.startActivity(Intent(context, QuarantineActivity::class.java))
+                }
+                XrayLink(
+                    if (scanning) "refreshing…" else "rescan",
+                    enabled = !scanning,
+                    endPadding = 0
+                ) { refresh++ }
+            }
         }
         Spacer(Modifier.height(20.dp))
 
@@ -376,11 +407,9 @@ private fun XrayScreen(
                 expanded = expanded == t.folder,
                 isClearing = clearing == t.folder,
                 onToggle = { expanded = if (expanded == t.folder) null else t.folder },
-                onReview = {
-                    val deck = Intent(context, DeckActivity::class.java)
-                        .putExtra("folder", t.folder.name)
-                    rootOverride?.let { deck.putExtra("root", it) }
-                    context.startActivity(deck)
+                onReview = { section ->
+                    reviewScope = ReviewScope(t.folder, section)
+                    chosenOrder = lastOrder
                 },
                 onClear = { pendingClear = t }
             )
@@ -430,6 +459,61 @@ private fun XrayScreen(
             }
         )
     }
+
+    val pendingReview = reviewScope
+    if (pendingReview != null) {
+        val sectionSuffix = pendingReview.section?.let { " · ${sectionUiLabel(it)}" } ?: ""
+        AlertDialog(
+            onDismissRequest = { reviewScope = null },
+            title = { Text("Review ${pendingReview.folder.label}$sectionSuffix") },
+            text = {
+                Column {
+                    Text(
+                        "Order this session",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ReviewOrder.entries.forEach { option ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { chosenOrder = option },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = chosenOrder == option,
+                                onClick = { chosenOrder = option }
+                            )
+                            Text(
+                                option.label,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    prefs.edit().putString("order", chosenOrder.name).apply()
+                    lastOrder = chosenOrder
+                    val current = pendingReview
+                    reviewScope = null
+                    val deck = Intent(context, DeckActivity::class.java)
+                        .putExtra("folder", current.folder.name)
+                        .putExtra("order", chosenOrder.name)
+                    current.section?.let { deck.putExtra("section", it.name) }
+                    rootOverride?.let { deck.putExtra("root", it) }
+                    context.startActivity(deck)
+                }) { Text("Review") }
+            },
+            dismissButton = {
+                TextButton(onClick = { reviewScope = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -439,7 +523,7 @@ private fun FolderRow(
     expanded: Boolean,
     isClearing: Boolean,
     onToggle: () -> Unit,
-    onReview: () -> Unit,
+    onReview: (Section?) -> Unit,
     onClear: () -> Unit
 ) {
     val context = LocalContext.current
@@ -492,12 +576,29 @@ private fun FolderRow(
             ) {
                 when {
                     total.folder.isReviewable -> {
-                        SectionLine("Received", total.bytesIn(Section.ROOT))
-                        SectionLine("Sent", total.bytesIn(Section.SENT))
-                        SectionLine("Private", total.bytesIn(Section.PRIVATE))
-                        Spacer(Modifier.height(10.dp))
-                        Button(onClick = onReview) {
-                            Text("Review ${total.folder.label}")
+                        if (!total.folder.isNestedPerChat) {
+                            if (total.bytesIn(Section.ROOT) > 0) {
+                                SectionActionRow(
+                                    "Received",
+                                    total.bytesIn(Section.ROOT)
+                                ) { onReview(Section.ROOT) }
+                            }
+                            if (total.bytesIn(Section.SENT) > 0) {
+                                SectionActionRow(
+                                    "Sent",
+                                    total.bytesIn(Section.SENT)
+                                ) { onReview(Section.SENT) }
+                            }
+                            if (total.bytesIn(Section.PRIVATE) > 0) {
+                                SectionActionRow(
+                                    "Private",
+                                    total.bytesIn(Section.PRIVATE)
+                                ) { onReview(Section.PRIVATE) }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        Button(onClick = { onReview(null) }) {
+                            Text("Review all ${total.folder.label}")
                         }
                     }
 
@@ -536,12 +637,63 @@ private fun FolderRow(
 }
 
 @Composable
+private fun XrayLink(
+    label: String,
+    enabled: Boolean = true,
+    endPadding: Int,
+    onClick: () -> Unit
+) {
+    Text(
+        label,
+        fontSize = 12.sp,
+        color = if (enabled) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = Modifier
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(end = endPadding.dp, top = 16.dp, bottom = 16.dp)
+    )
+}
+
+@Composable
+private fun SectionActionRow(label: String, bytes: Long, onReview: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onReview)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 12.sp)
+            Text(
+                Bytes.format(bytes),
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            "Review",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 10.dp)
+        )
+    }
+}
+
+@Composable
 private fun SectionLine(label: String, bytes: Long) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, fontSize = 12.sp, modifier = Modifier.weight(1f))
         Text(Bytes.format(bytes), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
     }
 }
+
+private const val SCAN_TIMEOUT_MS = 60_000L
 
 private fun percent(share: Float): String =
     String.format(Locale.US, "%.1f%%", share * 100)

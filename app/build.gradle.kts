@@ -43,8 +43,8 @@ android {
         applicationId = "io.github.hammer1900.chatsweep"
         minSdk = 30
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9.6"
+        versionCode = 10
+        versionName = "0.9.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -38,20 +38,21 @@ data class MediaFile(
  */
 class WhatsAppScanner(private val mediaRoot: File) {
 
-    fun scanAll(): List<FolderTotal> = MediaFolder.entries.map { total(it) }
+    fun scanAll(check: () -> Unit = {}): List<FolderTotal> =
+        MediaFolder.entries.map { total(it, check) }
 
     fun exists(folder: MediaFolder): Boolean =
         folder != MediaFolder.OTHER && File(mediaRoot, folder.dirName).isDirectory
 
-    fun total(folder: MediaFolder): FolderTotal {
-        if (folder == MediaFolder.OTHER) return otherTotal()
+    fun total(folder: MediaFolder, check: () -> Unit = {}): FolderTotal {
+        if (folder == MediaFolder.OTHER) return otherTotal(check)
 
         val dir = File(mediaRoot, folder.dirName)
         var bytes = 0L
         var files = 0
         val bySection = mutableMapOf<Section, Long>()
 
-        walk(dir) { child ->
+        walk(dir, check) { child ->
             val size = child.length()
             bytes += size
             files++
@@ -67,7 +68,8 @@ class WhatsAppScanner(private val mediaRoot: File) {
      * directly under the media root. The per-directory breakdown is ranked and
      * capped so a 10k-file tree cannot build an unbounded list.
      */
-    private fun otherTotal(): FolderTotal {
+    private fun otherTotal(check: () -> Unit = {}): FolderTotal {
+        check()
         val top = mediaRoot.listFiles()
             ?: return FolderTotal(MediaFolder.OTHER, 0, 0, emptyMap())
         val known = MediaFolder.entries
@@ -85,7 +87,7 @@ class WhatsAppScanner(private val mediaRoot: File) {
 
             if (child.isDirectory) {
                 var inDir = 0L
-                walk(child) { file ->
+                walk(child, check) { file ->
                     bytes += file.length()
                     inDir += file.length()
                     files++
@@ -134,13 +136,23 @@ class WhatsAppScanner(private val mediaRoot: File) {
         return result.sortedBy { it.modifiedAt }
     }
 
-    /** Regular files under [dir], symlinks skipped, one level at a time. */
-    private inline fun walk(dir: File, visit: (File) -> Unit) {
+    /**
+     * Regular files under [dir], symlinks skipped, one level at a time.
+     * [check] runs before each directory and file so a caller can cancel or
+     * time out a long scan without changing what is counted.
+     */
+    private inline fun walk(
+        dir: File,
+        check: () -> Unit = {},
+        visit: (File) -> Unit
+    ) {
         val stack = ArrayDeque<File>()
         stack.addLast(dir)
         while (stack.isNotEmpty()) {
+            check()
             val children = stack.removeLast().listFiles() ?: continue
             for (child in children) {
+                check()
                 if (Files.isSymbolicLink(child.toPath())) continue
                 if (child.isDirectory) {
                     stack.addLast(child)

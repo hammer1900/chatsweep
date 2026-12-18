@@ -17,7 +17,7 @@ _Avoid_: category, bucket, type
 
 **Root**:
 Files sitting directly inside a media folder, meaning media received from other
-people.
+people. The X-ray shows this section as **Received**.
 _Avoid_: inbox, downloads, received folder
 
 **Sent**:
@@ -78,8 +78,10 @@ The one-file-at-a-time review screen where each file is kept or trashed.
 _Avoid_: swiper, cards, swipe screen
 
 **Review session**:
-One continuous visit to one folder's deck, from opening it to pressing Done or
-leaving. It is not persisted: it ends when the app process does.
+One continuous visit to one media folder's deck, optionally scoped to one
+section and ordered **Oldest first** or **Largest first**, from opening it to
+pressing Done or leaving. It is not persisted: it ends when the app process
+does. **Exact copies** is deferred to 0.9.8.
 _Avoid_: run, batch, pass
 
 **Decision**:

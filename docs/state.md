@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-11. This is the public resumption point; private
+Last verified 2026-12-18. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -10,25 +10,79 @@ lets you review media one file at a time in two piles (New / Revisit) where a
 keep is a 90-day lease, and moves trashed files into a quarantine that can be
 undone for three days before an automatic purge.
 
-0.9.5, GPL-3.0-or-later, one user-facing permission (All Files Access), no
-network access. Media3 merges two normal permissions; no `INTERNET`.
+0.9.7 published (2026-12-18), GPL-3.0-or-later, one user-facing permission
+(All Files Access), no network access. Media3 merges two normal permissions;
+no `INTERNET`.
 
 ## Release
 
 | | |
 |---|---|
-| Version | 0.9.6, `versionCode` 9 |
-| Tag | `chatsweep-v0.9.6` |
-| APK | 6.5 MB, signed `CN=ChatSweep` |
+| Version | 0.9.7, `versionCode` 10 (published) |
+| Tag | `chatsweep-v0.9.7` published |
+| APK | 0.9.7: 6.6 MB, signed `CN=ChatSweep` (6,563,984 bytes) |
 | Releases | <https://github.com/hammer1900/chatsweep/releases> |
-| Tests | 79 JVM unit tests |
-| Code | ~4,700 lines, package `com.cleansweep.whatsapp` |
+| Tests | 83 JVM unit tests (0.9.7) |
+| Code | package `com.cleansweep.whatsapp` |
 
-0.9.0 and 0.9.1 were published and retired; 0.9.2 through 0.9.6 remain.
+0.9.0 and 0.9.1 were published and retired; 0.9.2 through 0.9.7 remain
+published. 0.9.7 shipped on 2026-12-18; see the 0.9.7 decision below.
 
 The package name and internal namespace still say `cleansweep` on purpose: 0.9.x
 already shipped under them, and changing the application id would orphan
 installs. Display name, README and store listings say ChatSweep.
+
+## Device coverage — do this first (2026-12-15)
+
+Owner decision, 2026-12-15: **before any feature, fix or release work in this
+repo, establish how ChatSweep behaves across Android versions and screen
+sizes.** Shipping an app that is only proven on one phone is not acceptable.
+Nothing in `## Open work` starts until the matrix is filled in and the defects
+it finds are fixed, or a gap is written down here as an explicit, dated
+exception.
+
+Proven as of 2026-12-15:
+
+| Evidence | Android | Size | What it covers |
+|---|---|---|---|
+| Reference phone | 13 / API 33 | phone width | real system bars, ten reviewable content types open, 200 % font on the deck dock |
+| `cs30` AVD (AOSP ATD) | 11 / API 30 | 320×640 mdpi | permission-denied gate, granted scan (6 B / 6 files) |
+| `cs35` AVD (AOSP ATD) | 15 / API 35 | 320×640 mdpi | deck → trash → summary → quarantine → purge (`Freed 1 B.`) |
+
+Supported range: minSdk 30, target 36 (Android 11–16).
+
+Known gaps:
+
+- API 31, 32, 34 and 36 have never been run.
+- Android 15/16 edge-to-edge: ATD images have no system bars, so API 35 only
+  proves layout at 320 dp, not inset handling; insets were only seen on API 33.
+- Widths: only 320 dp and the phone (~360 dp). No 411 dp, 480 dp, tablet
+  (sw600dp+), foldable or landscape run; densities only mdpi plus the phone.
+- 200 % font only on the deck dock; other screens and dialogs unchecked.
+- Content types still untested on a device (open work item 11).
+- No device attached at write time. Locally installed: AVDs `cs30` / `cs35`
+  (x86_64 ATD, 320×640); system images only android-30 and android-35.
+
+Owner exception, 2026-12-17: 0.9.7 may ship today after targeted AVD checks
+only — `cs30` (Android 11/API 30) and `cs35` (Android 15/API 35) at 320×640
+mdpi, with 200 % font and landscape/width checks where the AVD supports them,
+using the debug demo root. The reference phone is unavailable. API 31, 32, 34
+and 36, physical-device edge-to-edge insets on Android 15/16, widths above
+360 dp, tablet/foldable layouts, full content-type coverage, and real-tree
+performance remain untested and owed; 0.9.7 notes and state must say so.
+
+First pass:
+
+1. Emulators: widths 320, 360, 411, 480 and 800 dp, portrait and landscape,
+   font scale 1.0 / 1.5 / 2.0 — new AVDs or `wm size` / `wm density` overrides.
+   Run gate → scan → X-ray → deck → trash → summary → quarantine → purge on
+   each.
+2. API levels: cover 30, 31, 32, 33, 34, 35, 36; install missing images or
+   record why a level is skipped.
+3. Real phone: edge-to-edge insets on API 35/36, landscape, 200 % on every
+   screen (only a device with real bars can prove insets).
+4. Fix every defect found; record the filled matrix and any remaining owed
+   rows here before moving on.
 
 ## Where we are
 
@@ -38,6 +92,10 @@ screenshots are pushed to `main`; the README clip still shows 0.9.5. The Orion d
 2026-12-07 for 0.9.5; the 0.9.6 metadata and screenshot update is still to be
 filed through the store client, because the listing keeps serving cached
 images.
+
+The README now points a stranger at Orion Store first and the release second
+(added 2026-12-14). The catalogue entry still says 6.2 MB; the 0.9.6 APK is
+6.5 MB (`6544824` bytes), so the size goes in the same store-client update.
 
 On 2026-12-07 we reviewed Claude's redesign and the screens it generated. The
 review recommends the direction; the mockups are not a build spec. The review,
@@ -115,24 +173,31 @@ the app stays Orion/GitHub-first and no user-facing change is made for F-Droid
 today.
 
 The app's core loop works: scan, deck, quarantine, expiry, restore, undo,
-feedback. What remains is presentation, the session flow, three known
-robustness gaps, and the exact-copy mode.
+feedback. 0.9.7 (shipped 2026-12-18) adds per-section Review, Oldest/Largest
+ordering, the queue-bar/scrubber/glow/refresh/feedback-helper changes, and the
+Settings forget-confirm plural fix. Owner feedback from testing the draft is
+recorded above and explicitly deferred to the next cosmetic/bug pass. Exact
+copies and duplicate work remain deferred.
 
 ## Next thread
 
-1. **Orion → 0.9.6.** The live listing still serves the 0.9.5 description,
+1. **0.9.8 — cosmetic/bug pass.** Address the owner feedback recorded above:
+   image-deck caption/dock spacing, chooser dialog styling, X-ray resume-rescan
+   policy, and startup scan feel. Exact copies / duplicate work stays deferred.
+   Owner direction (2026-12-17): mainly cosmetic changes plus security/bug
+   fixes.
+2. **Orion → 0.9.7.** The live listing still serves the 0.9.5 description,
    size and screenshots. Client flow: app detail → three dots → **App Update
-   Request**, one field per request, roughly three hours apart. Description and
-   the new behaviour (decimal units, restore to New, expiry on open/return)
-   first; then re-file the four image URLs with `?v=2` so the cache drops (filed
-   2026-12-11 as #4469). Never a new submission. Template:
-   `../store-submission.md`.
-2. **Store and site screenshots → 0.9.6 look.** `docs/images/` and the
-   `fastlane` captures still show 0.9.5. Recapture from the demo root only,
-   record provenance, and publish nothing until the user approves the images.
-   The set is four: X-ray, deck video, deck images, quarantine. Settings is
-   deliberately dropped because 0.9.6 prints the feedback address on that
-   screen; the address must not appear in a store image.
+   Request**, one field per request, roughly three hours apart. The 0.9.6
+   screenshot update was filed 2026-12-11 as #4469 and is awaiting approval;
+   after it lands, update description, size and screenshots for 0.9.7. Never
+   a new submission. Template: `../store-submission.md`.
+3. **Store and site screenshots → current look.** `docs/images/` and the
+   `fastlane` captures still show the 0.9.6 look. Recapture from the demo root
+   only, record provenance, and publish nothing until the user approves the
+   images. The set is four: X-ray, deck video, deck images, quarantine.
+   Settings is deliberately dropped because the feedback address must not
+   appear in a store image.
 
 ## Build
 
@@ -175,8 +240,10 @@ a new patch; never re-tag, delete a tag, or edit a release.
 
 - `ChatSweepApp` — process start and every foreground entry; runs the
   quarantine expiry sweep (30 s throttle).
-- `XrayActivity` — Compose X-ray: folder sizes, received / sent / private split.
-- `deck/` — one file at a time, oldest first; Views plus a Media3 player;
+- `XrayActivity` — Compose X-ray: folder sizes, received / sent / private split,
+  section Review actions, Oldest/Largest chooser, resume refresh with timeout.
+- `deck/` — one file at a time, Oldest first or Largest first, optional section
+  filter; Views plus a Media3 player, 48 dp scrubber row, drag glow frame;
   `SessionTally` feeds the Done summary.
 - `quarantine/` — trashed files, restore, automatic purge after three days.
 - `settings/` — settings.
@@ -231,10 +298,11 @@ action.
 
 | Channel | State |
 |---|---|
-| GitHub releases | live, 0.9.6 |
-| Orion Store | live since 2026-12-06; 0.9.5 metadata, 0.9.6 requests filed (#4469), awaiting approval |
+| GitHub releases | live, 0.9.7 |
+| Orion Store | live since 2026-12-06; 0.9.5 metadata, 0.9.6 screenshot request #4469 awaiting approval; 0.9.7 update owed |
 | IzzyOnDroid | ruled out — see ADR 0005 |
 | F-Droid | parked; earliest 2027-03-03; recipe at filing |
+| Uptodown | not filed; pack ready in `docs/store/uptodown/` (2026-12-14) |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
 
 F-Droid readiness is a background track: stable Gradle (8.14.7), clean
@@ -259,9 +327,126 @@ hours between requests.
 
 Orion mechanics and the submission JSON template live in `../store-submission.md`.
 
+## 0.9.7 — decision after the grills (2026-12-17)
+
+Both grills returned NO-GO on the full brief and recommended splitting Exact
+copies out. Owner approved the split the same day. **0.9.7 ships today**:
+Settings address-free feedback helper (replaces the line printing the address);
+queue position bar moved above New/Revisit; video scrubber in the vacated slot
+with a 48 dp touch band and `Seek position` description; X-ray refresh on every
+resume with quiet `refreshing…` marker, 60 s timeout and old totals kept; glow
+frame drag feedback using `DangerText` / `Primary` tokens on the square card;
+per-section Review rows for non-empty Received / Sent / Private sections in
+fixed order, zero sections hidden, nested per-chat folders showing only the
+whole-folder action; and a chooser for **Oldest first** and **Largest first**
+with the last choice remembered globally. Whole-folder button copy is
+`Review all <Folder>`; chooser title is `Review <Folder> · <Section>` (or
+`Review <Folder>`), heading `Order this session`, buttons `Review` / `Cancel`;
+refresh failure marker `Couldn't refresh` beside `rescan`; Done summary repeats
+folder, section when scoped, and order. All new copy was approved verbatim.
+
+Left out and moved to 0.9.8: Exact copies, hashing/progress, hash cache,
+ADR 0004 amendment (unchanged), per-type forget, placeholder copy changes.
+The grill findings for Exact copies are kept for 0.9.8: hash the whole media
+folder after a size prefilter; in-memory cache validated by size+mtime; kept
+twins count only while the lease is active; quarantined/trashed never count;
+last-copy guard after trash/keep/undo; never propose a Received/Private card
+solely because a Sent twin is kept; snapshot or explicit recompute decision;
+minimal ADR 0004 filtered-queue amendment.
+
+Overruled with evidence: stamps never confirmed dock-button decisions
+(`animateOut` never touched stamps), so the glow does not pulse on button
+press; the feedback preview dialog contains no address and the no-mail-app
+guard already exists; Other/cache already have no section rows or Review; the
+deck header already names the current card's section; app copy is hardcoded in
+Kotlin today (i18n debt stays logged, no dead resource strings added); and the
+quarantine sweep already runs on every Activity resume while the X-ray never
+counts quarantine, so sweep order cannot affect totals.
+
+Shipped status, 2026-12-18: `versionCode` 10 / `versionName` 0.9.7 committed
+and tagged `chatsweep-v0.9.7`. Final signed APK:
+`app/build/outputs/apk/release/chatsweep-v0.9.7-release.apk`, 6,563,984 bytes
+(6.6 MB), `apksigner verify --print-certs` prints `CN=ChatSweep` with SHA-256
+`4fb1d294a0da0ff01a65c12495b6f87dd79a5fcb73eb9b2905a6b23a5b37e526`; manifest
+components are fully qualified; merged permissions are
+`MANAGE_EXTERNAL_STORAGE` plus the two Media3 normal permissions and no
+`INTERNET`; 83 JVM unit tests pass. A final rebuild before publishing fixed one
+copy bug found during the phone pass: the Settings forget confirm read
+`Forget 1 decisions?` and now uses `Plurals.decisions`.
+
+Reference phone pass on the final 0.9.7 release build (2026-12-18, Android 13 /
+API 33, real WhatsApp tree): first-run How it works, permission gate and
+re-check, X-ray totals, per-section Review rows, chooser (Oldest first / Largest
+first, last choice remembered), deck header/position bar/tabs, Keep + Undo,
+Trash + Undo count, drag glow frame, video playback and scrubber seek (stays on
+the card, clock updates), session summary scope and receipt, Quarantine restore
+(`Restored. It is back in New.`) and permanent purge (`Freed …`), Settings with
+no feedback address, forget confirmation, and resume refresh all worked.
+Temporary generated demo files were used for the destructive steps and removed
+afterward; the app was left installed, granted and clean.
+
+Targeted AVD pass on the 0.9.7 debug build (2026-12-17, demo root):
+- `cs35` API 35, 320×640 mdpi: X-ray section rows 48 dp with bytes-only and
+  Review cue; nested Voice notes show only whole-folder Review; chooser title
+  names folder · section, remembers Oldest / Largest; deck header shows
+  folder · section · order with full TalkBack description; scrubber 48 dp with
+  an 8 dp gap above the dock, seek/play clock works (0:02 / 0:06); drag trash,
+  Undo, Keep and Done summary work; returning to X-ray updated 6.73 MB / 7 files
+  to 6.61 MB / 6 files without tapping rescan; Settings contains no feedback
+  address; 200 % font fits X-ray (links stacked, section rows two-line),
+  chooser and deck (Done visible, dock 84 dp, scrubber 48 dp); landscape
+  rotation keeps the X-ray state without recreating the activity. Fixed while
+  passing: 200 % X-ray link row and section row squeezed into vertical
+  character wraps.
+- `cs30` API 30, 320×640 mdpi: permission-denied gate verified (a granted scan
+  and the section/deck flow were verified on API 35; the API 30 emulator was
+  killed by the shared environment before the final debug pass could repeat
+  the granted flow).
+- Untested as recorded in the owner exception: API 31/32/34/36, real device
+  insets, widths above 360 dp, tablets/foldables, full content-type coverage,
+  real WhatsApp tree timing, TalkBack spoken pass, and glow-frame visibility
+  over a playing SurfaceView (no screenshot possible on ATD; overlay is a
+  non-focusable view above the PlayerView and drag/trash completed without
+  error).
+
+## Owner feedback after testing the 0.9.7 debug draft (2026-12-17)
+
+**Deferred to 0.9.8 on 2026-12-18.** The owner tested the debug build and asked
+for these to be documented for the next pass; 0.9.7 shipped as drafted with
+these explicitly deferred. **Next update direction (owner): mainly cosmetic
+changes plus security/bug fixes; duplicate work stays deferred.**
+
+1. **Startup scan feels slower than before.** Opening the app and scanning
+   does not take very long, but it feels longer than the previous build. The
+   owner noted earlier the scan was fast enough to hide behind an animation;
+   this is an observation to diagnose (measure startup scan time against
+   0.9.6) rather than a confirmed regression.
+2. **Image deck layout looks different from video deck.** On an image card
+   the date line sits directly against the Trash/Undo/Keep dock because the
+   scrubber row is hidden; on a video card the 48 dp scrubber + 8 dp gap
+   separates the caption from the dock. It reads as a completely different
+   screen even though only video/audio should show a seek bar. Diagnose and
+   make the caption/dock spacing consistent across card kinds without showing
+   a scrubber on images.
+3. **Chooser dialog looks foreign.** The `Review <Folder> · <Section>` Order
+   this session popup uses the default Material dialog shape/typography and
+   reads like a different app next to ChatSweep's dark custom surfaces. The
+   owner calls it a design drawback; restyle/replace it in the cosmetic pass.
+4. **Duplicates still untouched.** Duplicate work / Exact copies is not done
+   and remains deferred for a later update.
+5. **X-ray rescans on every return to an already-open app.** Switching to
+   another app and coming back to the still-open X-ray triggers a full rescan
+   even when nothing changed. It is harmless but feels wrong; the owner asks
+   why the app re-counts when it already knows the totals. Diagnose a
+   non-annoying policy (e.g. refresh after deck trash/quarantine work, on cold
+   start or explicit rescan, or a dirty flag) instead of every resume; keep
+   the honest totals promise when it does refresh.
+
 ## Open work
 
-Ranked roughly by value:
+Ranked roughly by value. Items 1–4, 7 and 8 shipped in 0.9.7 on 2026-12-18
+(see the decision above); items 5, 6 and 9–14 remain open, and Exact copies
+moves to 0.9.8.
 
 1. **First change when the next version starts.** Settings prints the
    feedback address in the "Builds a draft for …" line. Remove that line so the
@@ -273,26 +458,83 @@ Ranked roughly by value:
    sits under the size/date line below the card, so the fill is only read after
    the swipe. Put it above the card, under the header: the assumption to
    confirm when building is directly below the Done row and above
-   New/Revisit. The New/Revisit row, size/date line and video scrubber do not
-   move. Future release; not built.
-3. Deck drag feedback: drop the TRASH/KEEP text stamps that fade over the card
+   New/Revisit. The New/Revisit row and size/date line do not move; the video
+   scrubber does (next item). Future release; not built.
+3. Deck: take the video scrubber out of the dock's shadow. Today the `SeekBar`
+   in the `transport` row sits directly above Trash/Undo/Keep, with nothing
+   between them, so a scrub that drifts down lands in the dock and the user taps
+   "very carefully". Move the scrubber up into the slot the queue bar
+   (`positionBar`) leaves behind once item 2 moves it to the top, and give it a
+   taller touch target (keep the track slim, but ~36–40 dp of tappable height).
+   The `--:-- / --:--` readout moves with it. Future release; not built.
+   (User request, 2026-12-14. Brief:
+   [`design/2026-12-brief-scrubber-and-refresh.md`](design/2026-12-brief-scrubber-and-refresh.md).)
+4. X-ray: refresh totals when the screen comes back, not only on `rescan`.
+   Complained symptom: after a deck session and a quarantine purge, returning to
+   the X-ray shows the old numbers until the user taps `rescan` — "why did
+   nothing change?". Correction to the premise, verified in code: the purge
+   deletes from app-private storage (`filesDir`), which the X-ray never counts,
+   so a purge alone cannot move those numbers; the drop the user sees after a
+   rescan comes from the earlier trashing in the deck. The suggested fix (stretch
+   the delete progress over a hidden scan) is overruled: the scan walks a
+   different tree, costs real I/O, and a "deleting" bar that is really scanning
+   becomes a slow lie on a large tree. Instead: real refresh on X-ray resume
+   (with a quiet "refreshing" state that keeps the last numbers on screen),
+   cheap enough to gate on a "totals dirty" flag set by deck trashing. The purge
+   itself keeps its own honest progress and freed-bytes receipt (0.9.6 already
+   reports the receipt). Future release; not built. (User request, 2026-12-14.
+   Same brief as item 3, which also carries the six open questions for the
+   grill.)
+5. Settings: forget decisions per content type. Today `Forget all decisions`
+   clears every folder at once (`SettingsActivity.kt:142-143`); a Documents-only
+   or Images-only forget has no path. Decisions are keyed `path|size|mtime`, so
+   both stores can be filtered by media-folder prefix without touching any file
+   or the quarantine. Also gives stale keys (purge does not clear TRASH
+   decisions, external wipes leave keys) a way out. Future release; not built.
+   (User request, 2026-12-14. Brief:
+   [`design/2026-12-brief-forget-by-type-and-placeholders.md`](design/2026-12-brief-forget-by-type-and-placeholders.md).)
+6. X-ray: stop calling `.nomedia` placeholders "files". A folder wiped clean
+   shows 0 B in the X-ray and nothing to review in the deck, yet still says
+   "2 files": the scanner counts every regular file, `.nomedia` included, so
+   totals match `find` (`WhatsAppScanner.kt:29-31`, `WhatsAppScannerTest.kt:51`),
+   while the deck skips `.nomedia` (`WhatsAppScanner.kt:125`). Keep the byte and
+   file totals; change the row copy so a placeholder-only folder reads as empty
+   and does not offer Review. Confirm the Audio folder's two entries are
+   `.nomedia` on the phone first. Same brief as item 5. Future release; not
+   built. (User request, 2026-12-14.)
+7. Per-section Review from the X-ray. Screenshot case: Images 1.95 GB, with
+   Received 754 MB, Sent 55 MB, Private 1.14 GB — one `Review Images` button,
+   so the user can only start a mixed session and "hope" to meet Private files.
+   Add a Review action per section (folder + section filtered deck, optional
+   `EXTRA_SECTION`; `MediaFile.section` already exists), rank sections by size
+   or keep fixed order (grill), hide/disable zero sections, keep whole-folder
+   Review. This is the parked per-section Review (0.9.8 item 2, design review
+   §8), now requested. Future release; not built. (User request, 2026-12-14.
+   Brief:
+   [`design/2026-12-brief-section-balance.md`](design/2026-12-brief-section-balance.md).)
+8. Deck drag feedback: drop the TRASH/KEEP text stamps that fade over the card
    (`trashStamp`, `keepStamp`) and show a glow frame around the media instead —
    red for trash (drag left), green for keep (drag right), opacity following the
    drag strength as the stamps do now. Frame follows the card's corner radius;
    no text over the media. Colour is not the only cue: the dock labels and the
    REJECT/CONFIRM haptics stay. Future release; not built.
-4. An "Other" row in the X-ray when the known folders do not add up to the
+9. An "Other" row in the X-ray when the known folders do not add up to the
    directory total. `AI Media` / `WhatsApp AI Media` are on the reference device
    and are not in the scanner.
-5. All Files Access: fixed 2026-12-07 (`0972294`). A cold launch is gated by
+10. All Files Access: fixed 2026-12-07 (`0972294`). A cold launch is gated by
    the X-ray; the deck now shows a permission state instead of a false "caught
    up", and the X-ray re-reads the grant on resume. Ships in 0.9.6.
-6. Device pass for every reviewable content type, not just Video and Images.
+11. Device pass for every reviewable content type, not just Video and Images.
    Untested: Documents, Audio, Voice notes, Video notes, GIFs, Stickers,
    Wallpaper, Profile photos. The debug root can hold one dummy file per folder.
-7. Internationalisation: strings are still hardcoded in Kotlin.
-8. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
-9. Decide deliberately about Google Play, rather than drifting into it.
+12. Internationalisation: strings are extracted (409) and Italian ships, but the
+   app is not ready for a third locale — English date formatting, 13 hardcoded
+   Compose strings and no completeness gate. Findings, demand evidence and a
+   ranked language shortlist are in [`docs/i18n.md`](i18n.md), written
+   2026-12-12. Parked: no implementation started, and it needs the two grills
+   when it is picked up.
+13. A timeout and error state for the first-launch scan stall seen once on 0.9.0.
+14. Decide deliberately about Google Play, rather than drifting into it.
 
 ## Next
 
@@ -343,7 +585,10 @@ discipline) is a separate track; it does not belong in this brief.
 ### 0.9.7 — the session flow
 
 Proposal in [`docs/design/2026-12-session-flow.md`](design/2026-12-session-flow.md).
-Not approved; needs a brief and the two grills.
+0.9.7 (2026-12-18) shipped the chooser with Oldest first / Largest
+first, per-section Review, and the five small follow-ups. Exact copies,
+hashing/prep progress, hash caching and the ADR 0004 amendment were cut by
+the grills and deferred to 0.9.8 after measuring the reference tree.
 
 1. Chooser before the deck: Oldest first / Largest first / Exact copies. No
    per-mode counts; remember the last choice. Applies at session start; no
