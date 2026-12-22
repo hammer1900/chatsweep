@@ -54,6 +54,22 @@ only needed for a release.
 Device-level checks (folder scanning, quarantine purge, the video player) need
 the test phone; nothing in the JVM suite covers them.
 
+- **Agent stay-awake over adb — no Coffee/tile app needed (verified
+  2026-12-22, TECNO KJ6 Android 13).** For long agent-driven phone sessions
+  (builds/installs, UI flows, screenshot passes): leave the phone **unlocked**,
+  face up and untouched, record the current timeout
+  (`settings get system screen_off_timeout`, normally `30000`), then raise it:
+  `settings put system screen_off_timeout 3600000` (1 h in ms). Verified live:
+  unlocked + untouched stayed `mWakefulness=Awake` at every 15 s sample for
+  3 minutes. **Locked is different:** secure-locked and woken by shell, HiOS
+  ignores the timeout and forces sleep in ~5 s (`Dozing` ~6 s, `Asleep` ~8 s,
+  proximity/face-down ruled out), and `svc power stayon` does nothing while
+  unplugged (`mIsPowered=false`) — adb cannot dismiss a secure lockscreen, so
+  if the phone locks mid-session the owner must unlock it. While plugged in,
+  `svc power stayon usb` is the tethered alternative. At session end, restore
+  the recorded timeout (and `svc power stayon false` if it was changed); if a
+  previous session died leaving `3600000` behind, restore `30000` instead and
+  say so. Never leave the raised timeout behind.
 The debug build exports the deck and accepts `--es root <dir>` (release ignores
 both), so it can review a throwaway tree instead of real media:
 
