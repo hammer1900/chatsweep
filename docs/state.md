@@ -580,7 +580,43 @@ APK hash and Tier 2 recheck recorded in `docs/releases/v0.9.8.md`. A1
 measurement skipped: it needs the reference phone with the real WhatsApp tree.
 Awaiting owner consent to tag and publish.
 
+## Owner report (2026-12-24): GitHub page and website are far behind
+
+Owner: the GitHub page (README) and the website page (`docs/index.html`) are
+"WAY WAY behind"; update all of them.
+
+Audit against 0.9.8:
+
+- **README.md** — build example still says `chatsweep-v0.9.7-debug-debug.apk`
+  and `83 unit tests` (now 93); signature example still uses
+  `chatsweep-v0.9.7-release.apk`. "What it does" does not mention 0.9.8:
+  grouped quarantine with previews (image/video/audio/txt/csv/PDF), in-app PDF
+  pager and deck page-1 preview/document tiles, one-time deck coach hint,
+  star-repo nudge, Settings Discord/GitHub links, X-ray refresh policy, compact
+  dark dialog, no Open-with, `.part` / `.nomedia` fixes, unplayable-video
+  message. Screenshots and hero (`docs/images/`) are from 0.9.6 (Dec 11) and
+  the deck demo clip is still 0.9.5 (Dec 7).
+- **Website `docs/index.html`** — hero, footer and signature command still say
+  0.9.7; `docs/images/` screenshots are 0.9.6-era; copy stops before the 0.9.7
+  order chooser/per-section Review and the 0.9.8 features above.
+- **Other outward-facing files** — `fastlane/metadata/android/en-US/`
+  `full_description.txt` still says oldest-first only and lists no 0.9.8
+  features; `changelogs/` stops at `8.txt` while versionCode is 11;
+  `docs/store/uptodown/submission.md` is still the 0.9.6 pack. Orion/store
+  listing metadata is also behind and needs the separate owner-requested
+  store-client update (not a GitHub release action).
+
+No public page was changed in this pass; logged only. Recapture shots from the
+generated demo tree only (never real media), crop status/navigation bars, and
+keep the screenshots refreshed only after the update.
+
 ## Open work
+
+**0. Update the public pages (owner report 2026-12-24, above).** README,
+website, screenshots/hero/demo clip, fastlane metadata/changelogs, Uptodown
+pack, and (on explicit owner request) the Orion listing metadata. Everything
+on the GitHub page and website currently reads as 0.9.6/0.9.7 while the app is
+0.9.8.
 
 Ranked roughly by value. Items 1–4, 7 and 8 shipped in 0.9.7 on 2026-12-18
 (see the decision above); items 5, 6 and 9–14 remain open, and Exact copies
