@@ -15,11 +15,11 @@ before saying there is no device.
 - Package id: `io.github.hammer1900.chatsweep`. Permanent since 0.9.0.
 - Repo: <https://github.com/hammer1900/chatsweep> · GPL-3.0-or-later ·
   minSdk 30, compile/target SDK 36.
-- Current version: 0.9.5, tag `chatsweep-v0.9.5`, `versionCode` 8.
+- Current version: 0.9.8, tag `chatsweep-v0.9.8`, `versionCode` 11.
 
 ## Status
 
-Shipped as a signed 0.9.5 on GitHub releases. The Orion listing went live on
+Shipped as a signed 0.9.8 on GitHub releases. The Orion listing went live on
 2026-12-06 (issue #4035 closed). IzzyOnDroid is ruled out by its AI-code policy;
 F-Droid is parked until after 2027-03-03 (ADR 0005). Detail, including the
 release ritual and channel states, is in [`docs/state.md`](docs/state.md).
@@ -53,8 +53,8 @@ export ANDROID_HOME=~/Android/Sdk
 ./gradlew testDebugUnitTest assembleDebug     # ~3 min from cold
 ```
 
-Green means 65 JVM unit tests pass. The debug APK is
-`app/build/outputs/apk/debug/chatsweep-v0.9.5-debug.apk` and carries an
+Green means 93 JVM unit tests pass. The debug APK is
+`app/build/outputs/apk/debug/chatsweep-v0.9.8-debug-debug.apk` and carries an
 `applicationIdSuffix` of `.debug`, so it installs alongside the release.
 
 A signed `assembleRelease` needs the signing material below; without it the
@@ -139,7 +139,7 @@ reference only; do not merge its tree back.
 
 ## Store channels
 
-- **GitHub releases:** live, 0.9.5.
+- **GitHub releases:** live, 0.9.8.
 - **Orion:** live since 2026-12-06, issue #4035 closed. `releaseKeyword` is
   `"apk"`; the listing auto-tracks the latest GitHub release
   (`downloadUrl: "#"`, `version`/`latestVersion` `"Latest"`), so a GitHub

@@ -22,19 +22,17 @@ class OpenActionsTest {
     }
 
     @Test
-    fun `mime map covers office and media, with a safe fallback`() {
-        assertEquals("application/pdf", OpenActions.mimeType("a.pdf"))
-        assertEquals("text/plain", OpenActions.mimeType("a.txt"))
-        assertEquals("video/mp4", OpenActions.mimeType("a.mp4"))
-        assertEquals("application/octet-stream", OpenActions.mimeType("a.unknownext"))
-    }
-
-    @Test
-    fun `apks get no open action, everything else does`() {
-        assertFalse(OpenActions.canOpenExternally("installer.apk"))
-        assertFalse(OpenActions.canOpenExternally("bundle.APKS"))
-        assertTrue(OpenActions.canOpenExternally("letter.pdf"))
-        assertTrue(OpenActions.canOpenExternally("clip.mp4"))
+    fun `quarantine groups split images video documents audio and other`() {
+        assertEquals(FileGroup.IMAGES, OpenActions.group("IMG-1.jpg"))
+        assertEquals(FileGroup.IMAGES, OpenActions.group("animation.gif"))
+        assertEquals(FileGroup.VIDEOS, OpenActions.group("VID-1.mp4"))
+        assertEquals(FileGroup.VIDEOS, OpenActions.group("clip.MKV"))
+        assertEquals(FileGroup.DOCUMENTS, OpenActions.group("letter.pdf"))
+        assertEquals(FileGroup.DOCUMENTS, OpenActions.group("sheet.xlsx"))
+        assertEquals(FileGroup.AUDIO, OpenActions.group("voice.opus"))
+        assertEquals(FileGroup.AUDIO, OpenActions.group("song.mp3"))
+        assertEquals(FileGroup.OTHER, OpenActions.group("archive.zip"))
+        assertEquals(FileGroup.OTHER, OpenActions.group("noextension"))
     }
 
     @Test

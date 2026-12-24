@@ -44,6 +44,7 @@ import com.cleansweep.whatsapp.Bytes
 import com.cleansweep.whatsapp.MediaFile
 import com.cleansweep.whatsapp.MediaFolder
 import com.cleansweep.whatsapp.OpenActions
+import com.cleansweep.whatsapp.PdfRender
 import com.cleansweep.whatsapp.ScanState
 import com.cleansweep.whatsapp.Section
 import com.cleansweep.whatsapp.DeckOrder
@@ -59,6 +60,7 @@ import com.cleansweep.whatsapp.quarantine.Quarantine
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.quarantine.QuarantinedFile
 import com.cleansweep.whatsapp.ui.Insets
+import com.cleansweep.whatsapp.ui.PdfPagerView
 import com.cleansweep.whatsapp.ui.StateCopy
 import com.cleansweep.whatsapp.ui.ViewStyle
 import java.io.File
@@ -145,6 +147,7 @@ class DeckActivity : Activity() {
     private lateinit var card: FrameLayout
     private lateinit var poster: ImageView
     private lateinit var placeholder: TextView
+    private lateinit var pdfPreview: ImageView
     private lateinit var documentTile: LinearLayout
     private lateinit var documentGlyph: TextView
     private lateinit var documentName: TextView
@@ -172,6 +175,7 @@ class DeckActivity : Activity() {
 
     private val tally = SessionTally()
     private var summaryDialog: Dialog? = null
+    private var pdfDialog: Dialog? = null
     private var duplicateTrashPending = false
     private var loading = true
     /** True when All Files Access is off, so the deck waits instead of claiming "caught up". */
@@ -348,6 +352,12 @@ class DeckActivity : Activity() {
             visibility = View.GONE
         }
         card.addView(placeholder, matchParent())
+
+        pdfPreview = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            visibility = View.GONE
+        }
+        card.addView(pdfPreview, matchParent())
 
         documentGlyph = TextView(this).apply {
             textSize = 38f
@@ -781,6 +791,7 @@ class DeckActivity : Activity() {
         playerMessage.visibility = View.GONE
         hideHint()
         documentTile.visibility = View.GONE
+        pdfPreview.visibility = View.GONE
         clearPlayer()
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
@@ -815,6 +826,7 @@ class DeckActivity : Activity() {
         playerMessage.visibility = View.GONE
         hideHint()
         documentTile.visibility = View.GONE
+        pdfPreview.visibility = View.GONE
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
         placeholder.text = StateCopy.PERMISSION
@@ -1014,7 +1026,6 @@ class DeckActivity : Activity() {
                     // that is back on disk but permanently marked TRASH.
                     decisions.put(key, last.previous)
                     header.text = "Restoring…"
-                    OpenActions.revokeFile(this, quarantine.storedFile(last.quarantined.id))
                     thread {
                         val restored = runCatching { quarantine.restore(last.quarantined) }
                             .getOrDefault(false)
@@ -1270,6 +1281,7 @@ class DeckActivity : Activity() {
         poster.visibility = View.VISIBLE
         placeholder.visibility = View.GONE
         documentTile.visibility = View.GONE
+        pdfPreview.visibility = View.GONE
 
         when (kind) {
             Kind.IMAGE -> {
@@ -1309,9 +1321,32 @@ class DeckActivity : Activity() {
 
             Kind.DOCUMENT -> {
                 poster.visibility = View.GONE
-                documentGlyph.text = OpenActions.glyph(file.path)
-                documentName.text = File(file.path).name
-                documentTile.visibility = View.VISIBLE
+                if (OpenActions.extension(file.path) == "pdf") {
+                    pdfPreview.setImageDrawable(null)
+                    pdfPreview.visibility = View.VISIBLE
+                    placeholder.text = "Loading PDF…"
+                    placeholder.visibility = View.VISIBLE
+                    thread {
+                        val bitmap = PdfRender.renderPage(File(file.path), 0)
+                        runOnUiThread {
+                            if (!isCurrent(file.path)) return@runOnUiThread
+                            if (bitmap != null) {
+                                placeholder.visibility = View.GONE
+                                pdfPreview.setImageBitmap(bitmap)
+                            } else {
+                                pdfPreview.visibility = View.GONE
+                                placeholder.visibility = View.GONE
+                                documentGlyph.text = OpenActions.glyph(file.path)
+                                documentName.text = File(file.path).name
+                                documentTile.visibility = View.VISIBLE
+                            }
+                        }
+                    }
+                } else {
+                    documentGlyph.text = OpenActions.glyph(file.path)
+                    documentName.text = File(file.path).name
+                    documentTile.visibility = View.VISIBLE
+                }
             }
 
             Kind.OTHER -> {
@@ -1344,6 +1379,10 @@ class DeckActivity : Activity() {
         if (currentIndex() >= currentList().size) return
         val current = currentList()[currentIndex()]
         val kind = kindOf(current.path)
+        if (kind == Kind.DOCUMENT && OpenActions.extension(current.path) == "pdf") {
+            openPdfViewer(current)
+            return
+        }
         if (kind != Kind.VIDEO && kind != Kind.AUDIO) return
 
         if (player.isPlaying) {
@@ -1396,7 +1435,56 @@ class DeckActivity : Activity() {
         poster.visibility = View.INVISIBLE
         placeholder.visibility = View.GONE
         documentTile.visibility = View.GONE
+        pdfPreview.visibility = View.GONE
         playerMessage.visibility = View.GONE
+    }
+
+    private fun openPdfViewer(current: MediaFile) {
+        if (pdfDialog != null) return
+        runCatching { player.pause() }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(16))
+            setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
+        }
+        content.addView(TextView(this).apply {
+            text = File(current.path).name
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, 0, 0, dp(10))
+        })
+        content.addView(
+            PdfPagerView(this, File(current.path)),
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        )
+        content.addView(
+            ViewStyle.button(this, "Close", ViewStyle.Kind.NEUTRAL) {
+                pdfDialog?.dismiss()
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        )
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(content)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.parseColor(ViewStyle.BACKGROUND)))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setDimAmount(0f)
+        }
+        dialog.setOnDismissListener {
+            pdfDialog = null
+            runCatching { player.pause() }
+        }
+        pdfDialog = dialog
+        dialog.show()
     }
 
     private fun unplayableMessage(): String {
@@ -1487,6 +1575,8 @@ class DeckActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        pdfDialog?.dismiss()
+        pdfDialog = null
         ticker.removeCallbacksAndMessages(null)
         runCatching { player.release() }
         velocity?.recycle()

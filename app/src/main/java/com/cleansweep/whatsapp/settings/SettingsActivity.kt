@@ -12,6 +12,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.cleansweep.whatsapp.OpenActions
+import com.cleansweep.whatsapp.RepoNudge
+import com.cleansweep.whatsapp.RepoNudgeStore
 import com.cleansweep.whatsapp.ScanState
 import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.decisions.DuplicateIndex
@@ -88,6 +90,24 @@ class SettingsActivity : Activity() {
             text = "Needs a Discord account. Don't post screenshots of your files or " +
                 "chats. Opens in your browser or Discord app; ChatSweep itself has no " +
                 "network access."
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(4), 0, dp(16))
+        })
+
+        root.addView(ViewStyle.button(this, "Star ChatSweep on GitHub", ViewStyle.Kind.NEUTRAL) {
+            val now = System.currentTimeMillis()
+            RepoNudgeStore.save(
+                this@SettingsActivity,
+                RepoNudge.finished(RepoNudgeStore.load(this@SettingsActivity, now), now)
+            )
+            if (!OpenActions.openUrlOrCopy(this@SettingsActivity, RepoNudge.REPO_URL)) {
+                notice.text = "No browser found. GitHub link copied."
+                notice.visibility = TextView.VISIBLE
+            }
+        }, block())
+        root.addView(TextView(this).apply {
+            text = "ChatSweep is free and open source. A star helps others find it."
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(0, dp(4), 0, dp(16))

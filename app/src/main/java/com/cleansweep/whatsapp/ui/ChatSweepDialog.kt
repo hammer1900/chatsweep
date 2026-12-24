@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +32,6 @@ import androidx.compose.ui.window.DialogProperties
 
 private val DialogSurface = Color(0xFF171A1C)
 private val DialogOutline = Color(0xFF2A3033)
-private val ButtonOutline = Color(0xFF3A4245)
 
 /** ChatSweep's own dark dialog: rounded custom surface, not Material's default. */
 @Composable
@@ -75,71 +76,56 @@ fun ChatSweepDialog(
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 content()
             }
         }
     }
 }
 
+/** Right-aligned compact button row, like the old dialog's footer. */
 @Composable
-fun DialogPrimaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun DialogActions(content: @Composable RowScope.() -> Unit) {
+    Spacer(Modifier.height(10.dp))
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+/** Compact text button: intrinsic width, never a stretched bar. */
+@Composable
+fun DialogTextButton(
+    label: String,
+    color: Color = Palette.Primary,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
     Box(
         Modifier
-            .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .background(
-                if (enabled) Palette.Primary else Palette.SurfaceVariant,
-                RoundedCornerShape(16.dp)
-            )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = if (enabled) Palette.OnPrimary else Palette.OnSurfaceVariant
+            color = if (enabled) color else Palette.OnSurfaceVariant
         )
     }
 }
 
+/** Vertical compact stack for dialogs with three or more actions. */
 @Composable
-fun DialogNeutralButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .border(1.dp, ButtonOutline, RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            label,
-            fontSize = 15.sp,
-            color = if (enabled) Palette.OnSurface else Palette.OnSurfaceVariant
-        )
-    }
-}
-
-@Composable
-fun DialogDangerButton(label: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .background(Palette.Error, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            label,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
-    }
+fun DialogActionColumn(content: @Composable ColumnScope.() -> Unit) {
+    Spacer(Modifier.height(8.dp))
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.End,
+        content = content
+    )
 }

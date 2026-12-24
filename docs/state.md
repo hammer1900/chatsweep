@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-18. This is the public resumption point; private
+Last verified 2026-12-24. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -10,7 +10,7 @@ lets you review media one file at a time in two piles (New / Revisit) where a
 keep is a 90-day lease, and moves trashed files into a quarantine that can be
 undone for three days before an automatic purge.
 
-0.9.7 published (2026-12-18), GPL-3.0-or-later, one user-facing permission
+0.9.8 published (2026-12-24), GPL-3.0-or-later, one user-facing permission
 (All Files Access), no network access. Media3 merges two normal permissions;
 no `INTERNET`.
 
@@ -18,15 +18,15 @@ no `INTERNET`.
 
 | | |
 |---|---|
-| Version | 0.9.7, `versionCode` 10 (published) |
-| Tag | `chatsweep-v0.9.7` published |
-| APK | 0.9.7: 6.6 MB, signed `CN=ChatSweep` (6,563,984 bytes) |
+| Version | 0.9.8, `versionCode` 11 (published) |
+| Tag | `chatsweep-v0.9.8` published |
+| APK | 0.9.8: 6.6 MB, signed `CN=ChatSweep` (6,562,324 bytes) |
 | Releases | <https://github.com/hammer1900/chatsweep/releases> |
-| Tests | 83 JVM unit tests (0.9.7) |
+| Tests | 93 JVM unit tests (0.9.8) |
 | Code | package `com.cleansweep.whatsapp` |
 
-0.9.0 and 0.9.1 were published and retired; 0.9.2 through 0.9.7 remain
-published. 0.9.7 shipped on 2026-12-18; see the 0.9.7 decision below.
+0.9.0 and 0.9.1 were published and retired; 0.9.2 through 0.9.8 remain
+published. 0.9.7 shipped on 2026-12-18; 0.9.8 shipped on 2026-12-24.
 
 The package name and internal namespace still say `cleansweep` on purpose: 0.9.x
 already shipped under them, and changing the application id would orphan
@@ -546,22 +546,26 @@ measurement (0.9.6 vs 0.9.7 release on the same corpus), not a fix.
 ## 0.9.8 — built and verified (2026-12-24)
 
 Implemented the approved scope: A2 caption/dock spacing (8 dp under the
-caption on every card, no scrubber on images), A3 custom dark Compose dialog
-shared by the chooser, cache clear and star nudge, A4 X-ray refresh on cold
-start / dirty flag / 10-minute age cap with the 60 s timeout kept, A5 one-time
-deck coach hint plus the How-it-works copy fix, A6 decoder fallback and a
-clear "This phone can't play this video." message (the TECNO file is HEVC
-Main 10, not decodable by that phone's codecs), C Discord row in Settings
-(README link already present; owner kept the server name "Hammer1900 Support"),
-D star-repo nudge (24 h after first seen, then 30-day snooze loop; Star repo /
-Later / Don't ask again), B(ii) quarantine Open via the scoped FileProvider
-and a PDF-glyph document tile in the deck, Open-with privacy copy, `.part`
-leftover cleanup and `.nomedia` empty-row copy. versionCode 11 /
-versionName 0.9.8; 93 JVM tests pass; signed APK 6,562,324 bytes, cert matches
-0.9.7. Tier 2 checks passed on API 30 and API 36 (`u30`/`u36` default x86_64):
-install-over 0.9.7, core flow, force-stop/relaunch, changed screens at
-320dp/200%. A1 measurement skipped: it needs the reference phone with the real
-WhatsApp tree. Awaiting owner consent to tag and publish.
+caption on every card, no scrubber on images), A3 compact dark dialog for the
+chooser/cache clear/nudge (right-aligned text buttons, not stretched bars),
+A4 X-ray refresh on cold start / dirty flag / 10-minute age cap with the 60 s
+timeout kept, A5 one-time deck coach hint plus the How-it-works copy fix, A6
+decoder fallback and a clear "This phone can't play this video." message (the
+TECNO file is HEVC Main 10, not decodable by that phone's codecs), C Discord
+and Star ChatSweep on GitHub in Settings (README link already present; owner
+kept the server name "Hammer1900 Support"), D star-repo nudge (24 h after first
+seen, then 30-day snooze loop; Star repo / Later / Don't ask again), `.part`
+leftover cleanup and `.nomedia` empty-row copy. Owner follow-up 2026-12-24:
+Open-with was removed everywhere (quarantine included); Quarantine is grouped
+by type (Images/Video/Documents/Audio/Other) with thumbnails and tap-to-preview
+(image, video, audio, txt/csv, PDF pager) with Restore/Close; PDF viewing was
+added in-app via platform PdfRenderer (ADR 0008): deck page-1 preview + pager,
+quarantine page-1 thumbnail + pager; office formats stay a type tile. Privacy
+copy restored to "Your files stay on the device"; `docs/privacy.md` Open-with
+bullet removed. versionCode 11 / versionName 0.9.8; 93 JVM tests pass; final
+APK hash and Tier 2 recheck recorded in `docs/releases/v0.9.8.md`. A1
+measurement skipped: it needs the reference phone with the real WhatsApp tree.
+Awaiting owner consent to tag and publish.
 
 ## Open work
 
@@ -781,8 +785,10 @@ matching needs its own decision.
 5. Cross-storage scanning at all needs its own ADR; ADR 0003 scopes the app to
    WhatsApp media.
 
-Not building: an in-app document viewer or PDF renderer. Open-with is the
-honest answer, and Android has no general document renderer.
+Not building: an office document renderer (docx/xlsx/pptx) and Open-with.
+PDF preview is rendered in-app with the platform PdfRenderer since 0.9.8
+(ADR 0008); office files stay a type tile. Android has no general document
+renderer.
 
 ## Not planned
 

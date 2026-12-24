@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,9 +71,9 @@ import com.cleansweep.whatsapp.settings.HowItWorksActivity
 import com.cleansweep.whatsapp.settings.SettingsActivity
 import com.cleansweep.whatsapp.ui.ChatSweepDialog
 import com.cleansweep.whatsapp.ui.ChatSweepTheme
-import com.cleansweep.whatsapp.ui.DialogDangerButton
-import com.cleansweep.whatsapp.ui.DialogNeutralButton
-import com.cleansweep.whatsapp.ui.DialogPrimaryButton
+import com.cleansweep.whatsapp.ui.DialogActionColumn
+import com.cleansweep.whatsapp.ui.DialogActions
+import com.cleansweep.whatsapp.ui.DialogTextButton
 import com.cleansweep.whatsapp.ui.Plurals
 import com.cleansweep.whatsapp.ui.StateBlock
 import com.cleansweep.whatsapp.ui.StateCopy
@@ -472,23 +473,25 @@ private fun XrayScreen(
                     "This cannot be undone.",
                 fontSize = 14.sp
             )
-            Spacer(Modifier.height(16.dp))
-            DialogDangerButton("Delete") {
-                pendingClear = null
-                clearing = target.folder
-                scope.launch {
-                    withContext(Dispatchers.IO) {
-                        if (target.folder.isCache && target.folder.dirName.isNotEmpty()) {
-                            CacheCleaner.clear(File(mediaRoot, target.folder.dirName))
+            DialogActions {
+                DialogTextButton("Cancel", color = com.cleansweep.whatsapp.ui.Palette.OnSurfaceVariant) {
+                    pendingClear = null
+                }
+                DialogTextButton("Delete", color = com.cleansweep.whatsapp.ui.Palette.DangerText) {
+                    pendingClear = null
+                    clearing = target.folder
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            if (target.folder.isCache && target.folder.dirName.isNotEmpty()) {
+                                CacheCleaner.clear(File(mediaRoot, target.folder.dirName))
+                            }
                         }
+                        clearing = null
+                        ScanState.markDirty(context)
+                        scanTrigger++
                     }
-                    clearing = null
-                    ScanState.markDirty(context)
-                    scanTrigger++
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            DialogNeutralButton("Cancel") { pendingClear = null }
         }
     }
 
@@ -538,21 +541,23 @@ private fun XrayScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            DialogPrimaryButton("Review") {
-                prefs.edit().putString("order", chosenOrder.name).apply()
-                lastOrder = chosenOrder
-                val current = pendingReview
-                reviewScope = null
-                val deck = Intent(context, DeckActivity::class.java)
-                    .putExtra("folder", current.folder.name)
-                    .putExtra("order", chosenOrder.name)
-                current.section?.let { deck.putExtra("section", it.name) }
-                rootOverride?.let { deck.putExtra("root", it) }
-                context.startActivity(deck)
+            DialogActions {
+                DialogTextButton("Cancel", color = com.cleansweep.whatsapp.ui.Palette.OnSurfaceVariant) {
+                    reviewScope = null
+                }
+                DialogTextButton("Review") {
+                    prefs.edit().putString("order", chosenOrder.name).apply()
+                    lastOrder = chosenOrder
+                    val current = pendingReview
+                    reviewScope = null
+                    val deck = Intent(context, DeckActivity::class.java)
+                        .putExtra("folder", current.folder.name)
+                        .putExtra("order", chosenOrder.name)
+                    current.section?.let { deck.putExtra("section", it.name) }
+                    rootOverride?.let { deck.putExtra("root", it) }
+                    context.startActivity(deck)
+                }
             }
-            Spacer(Modifier.height(10.dp))
-            DialogNeutralButton("Cancel") { reviewScope = null }
         }
     }
 
@@ -569,40 +574,45 @@ private fun XrayScreen(
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(16.dp))
-            DialogPrimaryButton("Star repo") {
-                val now = System.currentTimeMillis()
-                val opened = OpenActions.openUrlOrCopy(context, RepoNudge.REPO_URL)
-                if (!opened) {
-                    Toast.makeText(
+            DialogActionColumn {
+                DialogTextButton("Star repo") {
+                    val now = System.currentTimeMillis()
+                    val opened = OpenActions.openUrlOrCopy(context, RepoNudge.REPO_URL)
+                    if (!opened) {
+                        Toast.makeText(
+                            context,
+                            "No browser found. GitHub link copied.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    RepoNudgeStore.save(
                         context,
-                        "No browser found. GitHub link copied.",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                        RepoNudge.finished(RepoNudgeStore.load(context, now), now)
+                    )
+                    showNudge = false
                 }
-                RepoNudgeStore.save(
-                    context,
-                    RepoNudge.finished(RepoNudgeStore.load(context, now), now)
-                )
-                showNudge = false
-            }
-            Spacer(Modifier.height(10.dp))
-            DialogNeutralButton("Later") {
-                val now = System.currentTimeMillis()
-                RepoNudgeStore.save(
-                    context,
-                    RepoNudge.later(RepoNudgeStore.load(context, now), now)
-                )
-                showNudge = false
-            }
-            Spacer(Modifier.height(10.dp))
-            DialogNeutralButton("Don't ask again") {
-                val now = System.currentTimeMillis()
-                RepoNudgeStore.save(
-                    context,
-                    RepoNudge.finished(RepoNudgeStore.load(context, now), now)
-                )
-                showNudge = false
+                DialogTextButton(
+                    "Later",
+                    color = com.cleansweep.whatsapp.ui.Palette.OnSurfaceVariant
+                ) {
+                    val now = System.currentTimeMillis()
+                    RepoNudgeStore.save(
+                        context,
+                        RepoNudge.later(RepoNudgeStore.load(context, now), now)
+                    )
+                    showNudge = false
+                }
+                DialogTextButton(
+                    "Don't ask again",
+                    color = com.cleansweep.whatsapp.ui.Palette.OnSurfaceVariant
+                ) {
+                    val now = System.currentTimeMillis()
+                    RepoNudgeStore.save(
+                        context,
+                        RepoNudge.finished(RepoNudgeStore.load(context, now), now)
+                    )
+                    showNudge = false
+                }
             }
         }
     }
