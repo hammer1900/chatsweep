@@ -38,6 +38,9 @@ release ritual and channel states, is in [`docs/state.md`](docs/state.md).
 
 ## Build and verify
 
+- Core flow: scan → X-ray → review deck (keep/trash) → session summary →
+  quarantine restore/purge.
+
 ```sh
 export ANDROID_HOME=~/Android/Sdk
 ./gradlew testDebugUnitTest assembleDebug     # ~3 min from cold
@@ -93,25 +96,14 @@ The tree must mirror WhatsApp's layout, e.g. `WhatsApp Video/Sent/`.
 
 ## Release
 
-Before the signed build, delete `app/build/outputs/apk/release/`. The unsigned
-release APK has the same filename as the signed one, so a stale unsigned build
-can be uploaded by the glob. After building, `apksigner verify --print-certs`
-must print `CN=ChatSweep`.
-
-1. Bump `versionCode` and `versionName` together in `app/build.gradle.kts`.
-2. Tag and push one tag by name; never `git push --tags`:
-
-   ```sh
-   git tag -a chatsweep-vX.Y.Z -m "ChatSweep X.Y.Z"
-   git push origin chatsweep-vX.Y.Z
-   ```
-
-3. Create the release with the APK attached:
-
-   ```sh
-   gh release create chatsweep-vX.Y.Z app/build/outputs/apk/release/*.apk \
-     --repo hammer1900/chatsweep --title "ChatSweep X.Y.Z" --notes-file <notes>
-   ```
+- Follow the tiered QA policy and release order in [`../AGENTS.md`](../AGENTS.md).
+- Before the signed build, delete `app/build/outputs/apk/release/` so a stale
+  unsigned build cannot be uploaded. `apksigner verify --print-certs` must
+  print `CN=ChatSweep`.
+- Bump `versionCode` and `versionName` together in `app/build.gradle.kts`; tag
+  `chatsweep-vX.Y.Z` and push one tag by name (never `git push --tags`); attach
+  the signed release APK (`app/build/outputs/apk/release/*.apk`) to the GitHub
+  release.
 
 The `chatsweep-` prefix exists only because the fork imported CleanSweep's
 `v0.9.x` tags. A future app without that history uses plain `vX.Y.Z`. A pushed
