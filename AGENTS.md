@@ -40,6 +40,9 @@ release ritual and channel states, is in [`docs/state.md`](docs/state.md).
 
 - Core flow: scan → X-ray → review deck (keep/trash) → session summary →
   quarantine restore/purge.
+- Expected permissions: `android.permission.MANAGE_EXTERNAL_STORAGE`,
+  `android.permission.ACCESS_NETWORK_STATE`, `android.permission.WAKE_LOCK`; no
+  `INTERNET` (last release 0.9.7).
 
 ```sh
 export ANDROID_HOME=~/Android/Sdk
