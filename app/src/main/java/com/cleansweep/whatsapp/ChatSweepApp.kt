@@ -60,7 +60,11 @@ class ChatSweepApp : Application() {
 
         thread(name = "quarantine-sweep") {
             runCatching {
-                Quarantine(File(quarantineDir, "quarantine")).purgeExpired(now)
+                val q = Quarantine(File(quarantineDir, "quarantine"))
+                q.entries()
+                    .filter { it.movedAt <= now - Quarantine.RETENTION_MS }
+                    .forEach { OpenActions.revokeFile(this, q.storedFile(it.id)) }
+                if (q.purgeExpired(now) > 0) ScanState.markDirty(this)
             }
         }
     }

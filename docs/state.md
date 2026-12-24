@@ -34,6 +34,12 @@ installs. Display name, README and store listings say ChatSweep.
 
 ## Device coverage — do this first (2026-12-15)
 
+> **Superseded 2026-12-24 (owner decision, cross-app):** the exhaustive
+> device-matrix gate below is retired; checks and releases follow the cross-app
+> tiered QA policy in `../../AGENTS.md` (Tier 0–3, core flow, release order
+> build → verify → record → tag → publish). Kept as history; do not reopen the
+> old grid.
+
 Owner decision, 2026-12-15: **before any feature, fix or release work in this
 repo, establish how ChatSweep behaves across Android versions and screen
 sizes.** Shipping an app that is only proven on one phone is not acceptable.
@@ -183,11 +189,16 @@ copies and duplicate work remain deferred.
 
 1. **0.9.8 — cosmetic/bug pass.** Address the owner feedback recorded above:
    image-deck caption/dock spacing, chooser dialog styling, X-ray resume-rescan
-   policy, and startup scan feel. Exact copies / duplicate work stays deferred.
-   Owner direction (2026-12-17): mainly cosmetic changes plus security/bug
-   fixes.
-2. **Orion → 0.9.7.** The live listing still serves the 0.9.5 description,
-   size and screenshots. Client flow: app detail → three dots → **App Update
+   policy, startup scan feel, and deck swipe discoverability (new, 2026-12-18:
+   the core swipe interaction is not taught anywhere; users can finish a
+   session with the Trash/Keep buttons and never discover swipe). Exact copies /
+   duplicate work stays deferred. Owner direction (2026-12-17): mainly cosmetic
+   changes plus security/bug fixes.
+2. **Orion metadata → 0.9.7 (metadata only; not part of any release).** The
+   live listing's version already auto-tracks GitHub releases; only the cached
+   0.9.5 description, size and screenshots lag. Do not touch Orion as part of a
+   GitHub release, and only proceed when the owner explicitly asks for this
+   metadata update. Client flow: app detail → three dots → **App Update
    Request**, one field per request, roughly three hours apart. The 0.9.6
    screenshot update was filed 2026-12-11 as #4469 and is awaiting approval;
    after it lands, update description, size and screenshots for 0.9.7. Never
@@ -218,10 +229,17 @@ path.
 
 ## Release ritual
 
-Before the signed build, delete `app/build/outputs/apk/release/`. The unsigned
-release APK has the same filename as the signed one, so a stale unsigned build
-can be uploaded by the glob. After building, `apksigner verify --print-certs`
-must print `CN=ChatSweep`.
+Follow the cross-app tiered QA policy in `../../AGENTS.md`: green gate → signed
+build → verify certificate and permissions → write `docs/releases/vX.Y.Z.md`
+(at most 15 lines) → tag → publish. Before the signed build, delete
+`app/build/outputs/apk/release/`; the unsigned APK shares the filename, so a
+stale unsigned build can be uploaded by the glob. After building,
+`apksigner verify --print-certs` must print `CN=ChatSweep`; check
+`allowBackup=false`, no `INTERNET`, and only `MANAGE_EXTERNAL_STORAGE`,
+`ACCESS_NETWORK_STATE`, `WAKE_LOCK` (plus AndroidX's
+`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Tier: code changes are Tier 2
+(install over previous release and core flow on minSdk + API 36); adding a
+dependency, permission, minSdk/targetSdk change or minification is Tier 3.
 
 ```sh
 git tag -a chatsweep-vX.Y.Z -m "ChatSweep X.Y.Z"
@@ -299,7 +317,7 @@ action.
 | Channel | State |
 |---|---|
 | GitHub releases | live, 0.9.7 |
-| Orion Store | live since 2026-12-06; 0.9.5 metadata, 0.9.6 screenshot request #4469 awaiting approval; 0.9.7 update owed |
+| Orion Store | live since 2026-12-06; version auto-tracks GitHub releases; 0.9.5 metadata, 0.9.6 screenshot request #4469 awaiting approval; 0.9.7 metadata update owed (owner ask only) |
 | IzzyOnDroid | ruled out — see ADR 0005 |
 | F-Droid | parked; earliest 2027-03-03; recipe at filing |
 | Uptodown | not filed; pack ready in `docs/store/uptodown/` (2026-12-14) |
@@ -404,10 +422,11 @@ Targeted AVD pass on the 0.9.7 debug build (2026-12-17, demo root):
   the granted flow).
 - Untested as recorded in the owner exception: API 31/32/34/36, real device
   insets, widths above 360 dp, tablets/foldables, full content-type coverage,
-  real WhatsApp tree timing, TalkBack spoken pass, and glow-frame visibility
+  real WhatsApp tree timing, and glow-frame visibility
   over a playing SurfaceView (no screenshot possible on ATD; overlay is a
   non-focusable view above the PlayerView and drag/trash completed without
-  error).
+  error). TalkBack is not a gate (owner decision 2026-12-19); no accessibility
+  claim is made.
 
 ## Owner feedback after testing the 0.9.7 debug draft (2026-12-17)
 
@@ -441,6 +460,108 @@ changes plus security/bug fixes; duplicate work stays deferred.**
    non-annoying policy (e.g. refresh after deck trash/quarantine work, on cold
    start or explicit rescan, or a dirty flag) instead of every resume; keep
    the honest totals promise when it does refresh.
+6. **Deck swipe discoverability (new, 2026-12-18, for 0.9.8).** Swiping is
+   the core perk of the app — drag left to trash, drag right to keep — but it
+   is not mentioned in the deck or on the How it works screen. Users can do a
+   whole session using only the action-dock buttons and never discover swipe.
+   Plan some first-session teaching: a one-time coach overlay/hint on the deck
+   (and/or swipe mention in How it works) that points out drag left/right and
+   tap to play, without adding a permanent gesture hint (0.9.6 deliberately
+   dropped that). Keep button-only use fully working (TalkBack-specific work is
+   dropped by the owner decision below); this is for 0.9.8, not now.
+
+## Owner decision (2026-12-24): no TalkBack work
+
+TalkBack passes and accessibility-focused work are dropped. The 2026-12-19
+cross-app decision already made TalkBack not a gate; this extends it: do not
+spend time on TalkBack testing, descriptions or accessibility rounds. Existing
+labels stay as they are (no cleanup pass), gain no new requirement, and no
+accessibility claim is made anywhere.
+
+## Owner reports (logged 2026-12-20, not yet diagnosed)
+
+1. **Deck video player failed to play a video.** Owner reported that on the
+   deck a video would not play (no further detail yet: which file/format, codec,
+   size, local vs WhatsApp path, whether play never started or errored, and
+   whether the scrubber moved). This contradicts the 0.9.7 phone-pass result
+   where video playback worked on the demo/real tree, so it is an unexplained
+   playback failure, not a known limitation. Needs reproduction on the test
+   phone with the exact file kept aside, `PlayerView`/Media3 error logging, and
+   a check of what happens on unsupported codecs/containers or a trashed-while-
+   open source. Treat as a bug fix for the next pass; do not assume the cause.
+   **Diagnosed 2026-12-24 on the reference phone (release build, live deck):**
+   the file is HEVC Main 10 (10-bit), 1080x1920, 30 fps, ~8.1 Mbps. ExoPlayer
+   selected `c2.mtk.hevc.decoder`, logged `format_supported=NO_EXCEEDS_CAPABILITIES`
+   (10-bit colour), and the codec failed with `Error 0x80000000`; the deck
+   showed "Cannot play this file". The device's only other HEVC decoder,
+   `c2.android.hevc.decoder`, is Main profile, max 1920x1088 and 5 Mbps, so
+   this file is not playable on this phone by any system decoder. Not a
+   ChatSweep codec-selection bug; 0.9.8 fixes the UX (clear message that the
+   phone cannot play this video; optional decoder fallback only where a
+   software decoder can handle it) and keeps Trash/Keep working. Do not log
+   paths/filenames.
+2. **Same forwarded media duplicated across family groups.** Owner is in 4–5
+   family groups and members forward the exact same thing into all of them, so
+   the same file shows up 4–5 times. This is the demand case for the deferred
+   duplicate work: exact byte-identical copies of forwarded media (the deferred
+   Exact copies mode and ADR 0004 amendment). The media tree carries no chat or group
+   identity (see Not planned), so the app cannot say which group or dedupe by
+   group; it can only surface identical copies and let the user review/trash
+   the extras one at a time (or via a future exact-copy session). Recorded as
+   owner evidence for prioritising Exact copies under the duplicate policy in
+   "Duplicates, the two kinds"; no design or code change decided yet.
+
+## 0.9.8 grill result (2026-12-24)
+
+The 0.9.8 brief (A1–A7, document viewer, Discord link, star-repo nudge) was
+grilled by Claude Sonnet 5.6 (domain seat, fixed) and Qwen (build seat; the
+second seat is model-agnostic). Both returned not ready to build on the brief
+as written; the recommended split below awaits owner sign-off before any code.
+
+Reconciled against the repo: the 2026-12-15 device-coverage gate is superseded
+by the 2026-12-24 cross-app tiered QA policy, so no per-release exception is
+needed; 0.9.8 is Tier 2 (no permission, minSdk, targetSdk, dependency, build
+tool or minification change — `androidx.core` already provides the FileProvider
+declared in the manifest). The FileProvider exists and exposes only the
+quarantine (`file_paths.xml`), so deck Open would widen its scope and needs the
+security audit rerun. `PdfRenderer` is in-process libpdfium, not a sandboxed
+service, so in-app PDF rendering is not a cosmetic-pass item. The Discord
+invite is live (server currently named "Hammer1900 Support", never-expires
+invite confirmed) and needs a rename before it is hardcoded. `state.md` still
+has a stale glossary line calling Exact copies "deferred to 0.9.8".
+
+Approved by owner 2026-12-24. 0.9.8 split: A2 image/video caption-dock
+spacing (constant 8 dp gap), A3 custom dark dialog (shared with the nudge),
+A4 refresh on dirty flag + cold start + explicit rescan + 10-minute age cap,
+A5 one-time deck coach hint + stale How-it-works line fix, A6 video playback
+fix, C Discord link in Settings and README only (no popup; owner handles the
+server name/invite), D star-repo nudge with three actions (Star repo / Later /
+Don't ask again), B(ii) quarantine Open only plus a dark PDF-glyph document
+tile in the deck, the Open-with privacy copy fix, `.part` leftovers fix, and
+the `.nomedia` placeholder copy fix. Out of 0.9.8: in-app PDF/office rendering
+(0.9.9 + ADR), deck Open (0.9.9 + provider scope/audit), quarantine
+thumbnails/virtualization, Exact copies, per-type forget, i18n. A1 is a
+measurement (0.9.6 vs 0.9.7 release on the same corpus), not a fix.
+
+## 0.9.8 — built and verified (2026-12-24)
+
+Implemented the approved scope: A2 caption/dock spacing (8 dp under the
+caption on every card, no scrubber on images), A3 custom dark Compose dialog
+shared by the chooser, cache clear and star nudge, A4 X-ray refresh on cold
+start / dirty flag / 10-minute age cap with the 60 s timeout kept, A5 one-time
+deck coach hint plus the How-it-works copy fix, A6 decoder fallback and a
+clear "This phone can't play this video." message (the TECNO file is HEVC
+Main 10, not decodable by that phone's codecs), C Discord row in Settings
+(README link already present; owner kept the server name "Hammer1900 Support"),
+D star-repo nudge (24 h after first seen, then 30-day snooze loop; Star repo /
+Later / Don't ask again), B(ii) quarantine Open via the scoped FileProvider
+and a PDF-glyph document tile in the deck, Open-with privacy copy, `.part`
+leftover cleanup and `.nomedia` empty-row copy. versionCode 11 /
+versionName 0.9.8; 93 JVM tests pass; signed APK 6,562,324 bytes, cert matches
+0.9.7. Tier 2 checks passed on API 30 and API 36 (`u30`/`u36` default x86_64):
+install-over 0.9.7, core flow, force-stop/relaunch, changed screens at
+320dp/200%. A1 measurement skipped: it needs the reference phone with the real
+WhatsApp tree. Awaiting owner consent to tag and publish.
 
 ## Open work
 

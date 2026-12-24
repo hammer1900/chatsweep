@@ -10,6 +10,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.cleansweep.whatsapp.Bytes
+import com.cleansweep.whatsapp.OpenActions
+import com.cleansweep.whatsapp.ScanState
 import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.ui.Insets
@@ -58,6 +60,7 @@ class QuarantineActivity : Activity() {
         decisions = DecisionStore.shared(File(filesDir, "decisions.tsv"))
         duplicates = DuplicateIndex.shared(File(filesDir, "kept-hashes.tsv"))
         purgedOnOpen = quarantine.purgeExpired(System.currentTimeMillis())
+        if (purgedOnOpen > 0) ScanState.markDirty(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -98,11 +101,7 @@ class QuarantineActivity : Activity() {
         restoreAllButton = ViewStyle.button(this, "Restore everything", ViewStyle.Kind.NEUTRAL) {
             var n = 0
             for (entry in quarantine.entries()) {
-                if (quarantine.restore(entry)) {
-                    decisions.forgetByPath(entry.originalPath)
-                    duplicates.removePath(entry.originalPath)
-                    n++
-                }
+                if (restoreEntry(entry)) n++
             }
             render()
             showNotice(
@@ -175,47 +174,77 @@ class QuarantineActivity : Activity() {
         }
 
         for (entry in entries) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
             }
 
-            val labels = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-                )
-                setPadding(0, 0, dp(12), 0)
-            }
-            labels.addView(TextView(this).apply {
+            column.addView(TextView(this).apply {
                 text = entry.originalPath.substringAfterLast('/')
                 textSize = 15f
                 setTextColor(Color.parseColor(ViewStyle.TEXT))
             })
-            labels.addView(TextView(this).apply {
+            column.addView(TextView(this).apply {
                 text = "${daysLeftText(entry, now)} · ${Bytes.format(entry.sizeBytes)} · " +
                     "trashed ${stamp(entry.movedAt)}"
                 textSize = 11f
                 setTextColor(Color.parseColor(ViewStyle.MUTED))
                 setPadding(0, dp(2), 0, 0)
             })
-            row.addView(labels)
 
-            row.addView(ViewStyle.button(this, "Restore", ViewStyle.Kind.NEUTRAL) {
-                val ok = quarantine.restore(entry)
-                if (ok) {
-                    decisions.forgetByPath(entry.originalPath)
-                    duplicates.removePath(entry.originalPath)
-                }
-                render()
-                showNotice(
-                    if (ok) "Restored. It is back in New."
-                    else "Could not restore; the file is missing"
+            val actions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(8), 0, 0)
+            }
+            val canOpen = OpenActions.canOpenExternally(entry.originalPath)
+            if (canOpen) {
+                actions.addView(
+                    ViewStyle.button(this, "Open", ViewStyle.Kind.NEUTRAL) {
+                        val stored = quarantine.storedFile(entry.id)
+                        if (!stored.isFile) {
+                            render()
+                            showNotice("Could not open; the file is missing")
+                        } else if (!OpenActions.openFile(this, stored, entry.originalPath)) {
+                            showNotice("No app can open this file.")
+                        }
+                    },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        .apply { marginEnd = dp(8) }
                 )
-            })
-            list.addView(row)
+            }
+            actions.addView(
+                ViewStyle.button(this, "Restore", ViewStyle.Kind.NEUTRAL) {
+                    val ok = restoreEntry(entry)
+                    render()
+                    showNotice(
+                        if (ok) "Restored. It is back in New."
+                        else "Could not restore; the file is missing"
+                    )
+                },
+                if (canOpen) {
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                } else {
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                }
+            )
+            column.addView(actions)
+            list.addView(column)
         }
+    }
+
+    /** Move one entry back and forget its decision; revoke any Open grant first. */
+    private fun restoreEntry(entry: QuarantinedFile): Boolean {
+        OpenActions.revokeFile(this, quarantine.storedFile(entry.id))
+        val ok = quarantine.restore(entry)
+        if (ok) {
+            decisions.forgetByPath(entry.originalPath)
+            duplicates.removePath(entry.originalPath)
+            ScanState.markDirty(this)
+        }
+        return ok
     }
 
     /** Journal rows whose bytes are still there; a missing file frees nothing. */
@@ -259,7 +288,11 @@ class QuarantineActivity : Activity() {
             .setTitle("Delete ${Plurals.files(count)} for good?")
             .setMessage(message)
             .setPositiveButton("Delete") { _, _ ->
+                for (entry in existingEntries()) {
+                    OpenActions.revokeFile(this, quarantine.storedFile(entry.id))
+                }
                 val result = quarantine.purgeAllResult()
+                if (result.count > 0) ScanState.markDirty(this)
                 render()
                 showNotice("Freed ${Bytes.format(result.bytes)}.")
             }

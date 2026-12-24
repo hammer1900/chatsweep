@@ -11,6 +11,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.cleansweep.whatsapp.OpenActions
+import com.cleansweep.whatsapp.ScanState
 import com.cleansweep.whatsapp.decisions.DecisionStore
 import com.cleansweep.whatsapp.decisions.DuplicateIndex
 import com.cleansweep.whatsapp.decisions.Verdict
@@ -75,6 +77,21 @@ class SettingsActivity : Activity() {
         root.addView(ViewStyle.button(this, "How it works", ViewStyle.Kind.NEUTRAL) {
             startActivity(HowItWorksActivity.intent(this@SettingsActivity))
         }, block())
+
+        root.addView(ViewStyle.button(this, "ChatSweep on Discord", ViewStyle.Kind.NEUTRAL) {
+            if (!OpenActions.openUrlOrCopy(this@SettingsActivity, OpenActions.DISCORD_URL)) {
+                notice.text = "No browser found. Discord link copied."
+                notice.visibility = TextView.VISIBLE
+            }
+        }, block())
+        root.addView(TextView(this).apply {
+            text = "Needs a Discord account. Don't post screenshots of your files or " +
+                "chats. Opens in your browser or Discord app; ChatSweep itself has no " +
+                "network access."
+            textSize = 12f
+            setTextColor(Color.parseColor(ViewStyle.MUTED))
+            setPadding(0, dp(4), 0, dp(16))
+        })
 
         root.addView(ViewStyle.button(this, "Forget all decisions", ViewStyle.Kind.DANGER_OUTLINE) {
             confirmForget()
@@ -141,6 +158,7 @@ class SettingsActivity : Activity() {
             .setPositiveButton("Forget") { _, _ ->
                 decisions.clear()
                 duplicates.clear()
+                ScanState.markDirty(this@SettingsActivity)
                 refresh()
                 notice.text = "Forgotten. Every file is back in the deck."
                 notice.visibility = TextView.VISIBLE

@@ -81,7 +81,7 @@ _Avoid_: swiper, cards, swipe screen
 One continuous visit to one media folder's deck, optionally scoped to one
 section and ordered **Oldest first** or **Largest first**, from opening it to
 pressing Done or leaving. It is not persisted: it ends when the app process
-does. **Exact copies** is deferred to 0.9.8.
+does. **Exact copies** is deferred (unscheduled).
 _Avoid_: run, batch, pass
 
 **Decision**:

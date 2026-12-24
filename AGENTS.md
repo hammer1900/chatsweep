@@ -3,6 +3,10 @@
 Cross-app rules (push consent, secrets, public-repo privacy, store process) are
 in `../AGENTS.md`. They are not repeated here.
 
+Test phone access — the phone is on Wi-Fi (not USB), `adb devices` starts
+empty, and the SDK adb must be pinned — read [`../phone-access.md`](../phone-access.md)
+before saying there is no device.
+
 ## Identity
 
 - A WhatsApp media cleaner for Android: an X-ray of where the storage went, a
@@ -58,8 +62,25 @@ release variant is unsigned and installs nowhere. It is slower (3–9 min) and
 only needed for a release.
 
 Device-level checks (folder scanning, quarantine purge, the video player) need
-the test phone; nothing in the JVM suite covers them.
+the test phone (reach it per [`../phone-access.md`](../phone-access.md)); nothing
+in the JVM suite covers them.
 
+- **Phone pass hygiene — TECNO KJ6 colour-correction shortcut (owner,
+  2026-12-18).** First thing on every phone touch: record the current
+  accessibility shortcut state, then turn off TECNO's colour-correction
+  floating shortcut (the pencil icon, an Accessibility floating button targeting
+  `com.android.server.accessibility/Daltonizer`). It sits over top-right app
+  controls and can turn the whole screen grayscale, so never test or screenshot
+  with it on. Save the original values, then:
+  `settings get secure accessibility_button_targets` (expect
+  `com.android.server.accessibility/Daltonizer`) and
+  `settings get secure accessibility_button_mode` (expect `1`); clear the target
+  with `settings delete secure accessibility_button_targets`. Confirm
+  `accessibility_display_daltonizer_enabled=0` and that the SystemUI
+  `NAVIGATION_BAR_PANEL` overlay window is gone. When the phone work is done,
+  restore the shortcut exactly as it was:
+  `settings put secure accessibility_button_targets com.android.server.accessibility/Daltonizer`
+  (and the saved mode, normally `1`). Leave the phone as found.
 - **Agent stay-awake over adb — no Coffee/tile app needed (verified
   2026-12-22, TECNO KJ6 Android 13).** For long agent-driven phone sessions
   (builds/installs, UI flows, screenshot passes): leave the phone **unlocked**,
@@ -76,6 +97,7 @@ the test phone; nothing in the JVM suite covers them.
   the recorded timeout (and `svc power stayon false` if it was changed); if a
   previous session died leaving `3600000` behind, restore `30000` instead and
   say so. Never leave the raised timeout behind.
+
 The debug build exports the deck and accepts `--es root <dir>` (release ignores
 both), so it can review a throwaway tree instead of real media:
 
@@ -119,9 +141,11 @@ reference only; do not merge its tree back.
 
 - **GitHub releases:** live, 0.9.5.
 - **Orion:** live since 2026-12-06, issue #4035 closed. `releaseKeyword` is
-  `"apk"`. Metadata updates use the client's App Update Request (app detail →
-  three dots), not a new submission. Process and JSON template:
-  `../store-submission.md`.
+  `"apk"`; the listing auto-tracks the latest GitHub release
+  (`downloadUrl: "#"`, `version`/`latestVersion` `"Latest"`), so a GitHub
+  release needs no Orion action. Metadata updates use the client's App Update
+  Request (app detail → three dots), not a new submission, and only when the
+  owner explicitly asks. Process and JSON template: `../store-submission.md`.
 - **IzzyOnDroid:** ruled out; its policy excludes AI-generated code. See ADR
   0005.
 - **F-Droid:** parked; earliest 2027-03-03 (three-month activity clock started
@@ -146,6 +170,15 @@ ADRs are in `docs/adr/`; domain language is in `GLOSSARY.md`.
 
 ## Known traps
 
+- **Any screenshot is cropped to the app window before it is kept.** The status
+  bar leaks the carrier, SIM, Wi-Fi name, battery and clock; never keep, show
+  or paste the top strip. On the 1080-wide phone:
+  `adb exec-out screencap -p > raw.png && convert raw.png -gravity North -chop 0x140 shot.png`.
+  Check it by eye; a remaining strip means crop more. Store screenshots follow
+  the same rule.
+- **Never screenshot the real record.** Replace real media/messages with a
+  generated demo tree, capture that, then restore the real file byte for byte
+  and compare the checksum. Captures stay generated demo data only.
 - Per-chat and per-contact numbers are impossible: the message database is in
   `/data/data/com.whatsapp`, behind scoped storage. Do not promise them.
 - `Android/data` is off limits.

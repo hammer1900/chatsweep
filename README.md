@@ -106,6 +106,8 @@ Use **Settings → Send feedback** in the app, or open an issue at
 The draft is prefilled with app version, Android version, device model and
 folder counts — no filenames, paths or media. You see and edit it before sending.
 
+For questions and general feedback, join the [ChatSweep Discord](https://discord.gg/5XrtjVW6fq).
+
 ## Building
 
 Needs JDK 17+ and an Android SDK with platform 36.

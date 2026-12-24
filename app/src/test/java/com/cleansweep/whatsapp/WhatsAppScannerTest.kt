@@ -55,6 +55,7 @@ class WhatsAppScannerTest {
 
         assertEquals(607L, video.bytes)
         assertEquals(4, video.files)
+        assertEquals(3, video.mediaFiles)
         assertEquals(107L, video.bytesIn(Section.ROOT))
         assertEquals(200L, video.bytesIn(Section.SENT))
         assertEquals(300L, video.bytesIn(Section.PRIVATE))
@@ -62,6 +63,20 @@ class WhatsAppScannerTest {
         val images = scanner.total(MediaFolder.IMAGES)
         assertEquals(0L, images.bytes)
         assertEquals(0, images.files)
+    }
+
+    @Test
+    fun `a placeholder-only folder has no reviewable media but keeps honest totals`() {
+        val media = mediaRoot()
+        val base = WhatsAppStorage.MEDIA_RELATIVE
+        file("$base/WhatsApp Audio/.nomedia", 0)
+        file("$base/WhatsApp Audio/nested/.nomedia", 0)
+
+        val audio = WhatsAppScanner(media).total(MediaFolder.AUDIO)
+
+        assertEquals(2, audio.files)
+        assertEquals(0, audio.mediaFiles)
+        assertEquals(0L, audio.bytes)
     }
 
     @Test

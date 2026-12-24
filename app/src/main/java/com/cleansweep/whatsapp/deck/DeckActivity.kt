@@ -37,11 +37,14 @@ import android.widget.TextView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.cleansweep.whatsapp.Bytes
 import com.cleansweep.whatsapp.MediaFile
 import com.cleansweep.whatsapp.MediaFolder
+import com.cleansweep.whatsapp.OpenActions
+import com.cleansweep.whatsapp.ScanState
 import com.cleansweep.whatsapp.Section
 import com.cleansweep.whatsapp.DeckOrder
 import com.cleansweep.whatsapp.ReviewOrder
@@ -142,6 +145,12 @@ class DeckActivity : Activity() {
     private lateinit var card: FrameLayout
     private lateinit var poster: ImageView
     private lateinit var placeholder: TextView
+    private lateinit var documentTile: LinearLayout
+    private lateinit var documentGlyph: TextView
+    private lateinit var documentName: TextView
+    private lateinit var deckHint: TextView
+    private var hintSeen = false
+    private var hintVisible = false
     private lateinit var playerView: PlayerView
     private lateinit var player: ExoPlayer
     private lateinit var playerMessage: TextView
@@ -207,13 +216,17 @@ class DeckActivity : Activity() {
         }
         quarantine = Quarantine(File(externalRoot, "quarantine")).ensure()
         velocity = VelocityTracker.obtain()
+        hintSeen = getSharedPreferences("onboarding", MODE_PRIVATE)
+            .getBoolean("seen_deck_hint_v1", false)
 
-        player = ExoPlayer.Builder(this).build().apply {
+        player = ExoPlayer.Builder(this)
+            .setRenderersFactory(DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+            .build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
             playWhenReady = false
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    playerMessage.text = "Cannot play this file"
+                    playerMessage.text = unplayableMessage()
                     playerMessage.visibility = View.VISIBLE
                     poster.visibility = View.VISIBLE
                 }
@@ -336,6 +349,49 @@ class DeckActivity : Activity() {
         }
         card.addView(placeholder, matchParent())
 
+        documentGlyph = TextView(this).apply {
+            textSize = 38f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(ViewStyle.PRIMARY))
+            gravity = Gravity.CENTER
+        }
+        documentName = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(20), dp(12), dp(20), 0)
+        }
+        documentTile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = ViewStyle.background(ViewStyle.SURFACE_VARIANT, 16f)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            visibility = View.GONE
+        }
+        documentTile.addView(documentGlyph)
+        documentTile.addView(documentName)
+        card.addView(documentTile, matchParent())
+
+        deckHint = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.parseColor(ViewStyle.TEXT))
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(2).toFloat(), 1f)
+            background = ViewStyle.background(ViewStyle.SURFACE, 12f)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            visibility = View.GONE
+        }
+        card.addView(
+            deckHint,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { topMargin = dp(12) }
+        )
+
         dragGlow = DragGlowView(this).apply { alpha = 0f }
         card.addView(dragGlow, matchParent())
 
@@ -343,7 +399,7 @@ class DeckActivity : Activity() {
 
         caption = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dp(12), 0, dp(8))
         }
         sizeLabel = TextView(this).apply {
             textSize = 26f
@@ -407,7 +463,7 @@ class DeckActivity : Activity() {
             animateOut(-1)
         }.apply {
             minHeight = dockMinHeight()
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
             background = ViewStyle.outline(ViewStyle.DANGER, 24f)
             setTextColor(Color.parseColor(ViewStyle.DANGER_TEXT))
             textSize = 15f
@@ -448,7 +504,7 @@ class DeckActivity : Activity() {
         keepButton = ViewStyle.button(this, "Keep", ViewStyle.Kind.PRIMARY) { animateOut(1) }
             .apply {
                 minHeight = dockMinHeight()
-                setPadding(dp(8), dp(8), dp(8), dp(8))
+                setPadding(dp(4), dp(8), dp(4), dp(8))
                 background = ViewStyle.background(ViewStyle.PRIMARY, 24f)
                 textSize = 15f
             }
@@ -477,6 +533,7 @@ class DeckActivity : Activity() {
         val onCard = ev.y >= card.top && ev.y <= card.bottom
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (hintVisible) dismissHint()
                 tracking = !noAccess && !undoing && onCard && !animating &&
                     currentIndex() < currentList().size
                 if (tracking) {
@@ -630,6 +687,7 @@ class DeckActivity : Activity() {
     private fun show() {
         duplicateTrashPending = false
         clearPlayer()
+        clearMessage()
         resetCard()
         updateTabs()
 
@@ -678,7 +736,35 @@ class DeckActivity : Activity() {
         } else {
             clearPlayer()
         }
+        if (!hintSeen && !hintVisible) showHint(playable)
         updateFooter()
+    }
+
+    private fun showHint(playable: Boolean) {
+        deckHint.text = if (playable) {
+            "Drag left to trash, drag right to keep\nTap to play"
+        } else {
+            "Drag left to trash, drag right to keep"
+        }
+        deckHint.visibility = View.VISIBLE
+        hintVisible = true
+    }
+
+    private fun dismissHint() {
+        if (!hintVisible) return
+        hintVisible = false
+        deckHint.visibility = View.GONE
+        if (!hintSeen) {
+            hintSeen = true
+            getSharedPreferences("onboarding", MODE_PRIVATE).edit()
+                .putBoolean("seen_deck_hint_v1", true)
+                .commit()
+        }
+    }
+
+    private fun hideHint() {
+        hintVisible = false
+        if (::deckHint.isInitialized) deckHint.visibility = View.GONE
     }
 
     private fun showEmpty() {
@@ -693,6 +779,8 @@ class DeckActivity : Activity() {
         duplicateHint.visibility = View.GONE
         transport.visibility = View.GONE
         playerMessage.visibility = View.GONE
+        hideHint()
+        documentTile.visibility = View.GONE
         clearPlayer()
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
@@ -725,6 +813,8 @@ class DeckActivity : Activity() {
         duplicateHint.visibility = View.GONE
         transport.visibility = View.GONE
         playerMessage.visibility = View.GONE
+        hideHint()
+        documentTile.visibility = View.GONE
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
         placeholder.text = StateCopy.PERMISSION
@@ -882,6 +972,7 @@ class DeckActivity : Activity() {
         )
         tally.trash(entry.sizeBytes)
         if (wasDuplicate) tally.duplicateTrash()
+        ScanState.markDirty(this)
         // A previously kept file that is now trashed must stop vouching for twins.
         duplicates.removePath(current.path)
         hashes.remove(current.path)
@@ -923,11 +1014,13 @@ class DeckActivity : Activity() {
                     // that is back on disk but permanently marked TRASH.
                     decisions.put(key, last.previous)
                     header.text = "Restoring…"
+                    OpenActions.revokeFile(this, quarantine.storedFile(last.quarantined.id))
                     thread {
                         val restored = runCatching { quarantine.restore(last.quarantined) }
                             .getOrDefault(false)
                         runOnUiThread {
                             if (restored) {
+                                ScanState.markDirty(this)
                                 duplicates.removePath(last.file.path)
                                 hashes.remove(last.file.path)
                                 tally.undoTrash(last.quarantined.sizeBytes)
@@ -1176,6 +1269,7 @@ class DeckActivity : Activity() {
         poster.setImageDrawable(null)
         poster.visibility = View.VISIBLE
         placeholder.visibility = View.GONE
+        documentTile.visibility = View.GONE
 
         when (kind) {
             Kind.IMAGE -> {
@@ -1211,6 +1305,13 @@ class DeckActivity : Activity() {
             Kind.AUDIO -> {
                 placeholder.text = "Audio · tap to play\n${File(file.path).name}"
                 placeholder.visibility = View.VISIBLE
+            }
+
+            Kind.DOCUMENT -> {
+                poster.visibility = View.GONE
+                documentGlyph.text = OpenActions.glyph(file.path)
+                documentName.text = File(file.path).name
+                documentTile.visibility = View.VISIBLE
             }
 
             Kind.OTHER -> {
@@ -1255,7 +1356,7 @@ class DeckActivity : Activity() {
             return
         }
         if (looksLikeHugeId3(File(current.path))) {
-            playerMessage.text = "Cannot play this file"
+            playerMessage.text = unplayableMessage()
             playerMessage.visibility = View.VISIBLE
             poster.visibility = View.VISIBLE
             return
@@ -1294,7 +1395,17 @@ class DeckActivity : Activity() {
         playerView.visibility = View.VISIBLE
         poster.visibility = View.INVISIBLE
         placeholder.visibility = View.GONE
+        documentTile.visibility = View.GONE
         playerMessage.visibility = View.GONE
+    }
+
+    private fun unplayableMessage(): String {
+        val current = currentList().getOrNull(currentIndex())
+        return when (current?.let { kindOf(it.path) }) {
+            Kind.AUDIO -> "This phone can't play this audio."
+            Kind.VIDEO -> "This phone can't play this video."
+            else -> "This phone can't play this file."
+        }
     }
 
     /** Prepare in the background so the first tap starts instantly. */
@@ -1466,7 +1577,7 @@ class DeckActivity : Activity() {
     private fun isDebuggable(): Boolean =
         (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
-    private enum class Kind { IMAGE, VIDEO, AUDIO, OTHER }
+    private enum class Kind { IMAGE, VIDEO, AUDIO, DOCUMENT, OTHER }
 
     private fun kindOf(path: String): Kind {
         val ext = path.substringAfterLast('.', "").lowercase(Locale.US)
@@ -1474,7 +1585,7 @@ class DeckActivity : Activity() {
             "jpg", "jpeg", "png", "webp", "bmp", "gif", "heic", "heif", "avif" -> Kind.IMAGE
             "mp4", "3gp", "3gpp", "webm", "mkv", "avi", "m4v", "mov", "mpeg4" -> Kind.VIDEO
             "opus", "ogg", "oga", "m4a", "mp3", "aac", "wav", "amr", "flac" -> Kind.AUDIO
-            else -> Kind.OTHER
+            else -> if (OpenActions.isDocument(path)) Kind.DOCUMENT else Kind.OTHER
         }
     }
 
@@ -1513,7 +1624,8 @@ class DeckActivity : Activity() {
         setTextColor(Color.parseColor(ViewStyle.MUTED))
         gravity = Gravity.CENTER_VERTICAL
         minHeight = dp(48)
-        setPadding(0, dp(8), dp(32), dp(8))
+        val end = if (resources.configuration.fontScale >= 1.5f) dp(8) else dp(32)
+        setPadding(0, dp(8), end, dp(8))
     }
 
     private fun matchParent() = FrameLayout.LayoutParams(

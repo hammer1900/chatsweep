@@ -101,6 +101,18 @@ class QuarantineTest {
     }
 
     @Test
+    fun `part leftovers are reported and purgeable, not hidden`() {
+        val q = quarantine().ensure()
+        val part = File(tmp.root, "quarantine/123-interrupted.mp4.part").apply {
+            writeBytes(ByteArray(7))
+        }
+
+        assertEquals(listOf(part.name), q.orphans().map { it.name })
+        assertEquals(1, q.purgeAll())
+        assertFalse(part.exists())
+    }
+
+    @Test
     fun `purgeAll also clears orphans from an interrupted move`() {
         val q = quarantine()
         q.ensure()

@@ -241,12 +241,16 @@ class Quarantine(private val root: File) {
         purged
     }
 
-    /** Files in the folder that no journal entry claims, e.g. after a crash. */
-    fun orphans(): List<File> {
+    /**
+     * Files in the folder that no journal entry claims, including `.part`
+     * leftovers from an interrupted move: nothing may be hidden from the
+     * Quarantine screen or the purge.
+     */
+    fun orphans(): List<File> = synchronized(LOCK) {
         val claimed = entries().map { it.id }.toSet()
-        return root.listFiles()
+        root.listFiles()
             ?.filter { it.isFile }
-            ?.filter { it.name != JOURNAL_NAME && !it.name.endsWith(PART_SUFFIX) }
+            ?.filter { it.name != JOURNAL_NAME }
             ?.filter { it.name !in claimed }
             ?: emptyList()
     }

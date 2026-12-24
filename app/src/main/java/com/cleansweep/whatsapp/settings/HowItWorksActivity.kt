@@ -56,8 +56,9 @@ class HowItWorksActivity : Activity() {
         step(root, 1, "Look", "The X-ray ranks WhatsApp's folders by size. It reads " +
             "media and never moves it. Cache folders can be cleared, after a " +
             "confirmation.")
-        step(root, 2, "Review", "One file at a time, oldest first. A keep is a lease: " +
-            "the file stays where it is and is not asked about again for 90 days.")
+        step(root, 2, "Review", "One file at a time. Drag left to trash, drag right to " +
+            "keep, tap to play — or use the buttons. A keep is a lease: the file stays " +
+            "where it is and is not asked about again for 90 days.")
         step(root, 3, "Trash", "A trashed file goes to quarantine for 3 days. After " +
             "that it is deleted for good the next time you open or return to " +
             "ChatSweep. You can restore it until then.")
@@ -74,7 +75,8 @@ class HowItWorksActivity : Activity() {
         })
         root.addView(TextView(this).apply {
             text = "Feedback is a draft in your mail app, and it carries no filenames, " +
-                "paths or media. Nothing is sent until you press send."
+                "paths or media. Nothing is sent until you press send. A file leaves " +
+                "ChatSweep only if you open it in another app."
             textSize = 12f
             setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(0, 0, 0, dp(24))

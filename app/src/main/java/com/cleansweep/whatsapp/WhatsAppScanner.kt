@@ -10,7 +10,9 @@ data class FolderTotal(
     val files: Int,
     val bytesBySection: Map<Section, Long>,
     /** Per-directory bytes, used by the synthetic Other row only. */
-    val detail: List<Pair<String, Long>> = emptyList()
+    val detail: List<Pair<String, Long>> = emptyList(),
+    /** Regular files excluding `.nomedia` placeholders; drives the "empty" row copy. */
+    val mediaFiles: Int = 0
 ) {
     fun bytesIn(section: Section): Long = bytesBySection[section] ?: 0L
 }
@@ -50,17 +52,19 @@ class WhatsAppScanner(private val mediaRoot: File) {
         val dir = File(mediaRoot, folder.dirName)
         var bytes = 0L
         var files = 0
+        var mediaFiles = 0
         val bySection = mutableMapOf<Section, Long>()
 
         walk(dir, check) { child ->
             val size = child.length()
             bytes += size
             files++
+            if (child.name != ".nomedia") mediaFiles++
             val section = WhatsAppStorage.sectionWithin(dir, child)
             bySection[section] = (bySection[section] ?: 0L) + size
         }
 
-        return FolderTotal(folder, bytes, files, bySection)
+        return FolderTotal(folder, bytes, files, bySection, mediaFiles = mediaFiles)
     }
 
     /**

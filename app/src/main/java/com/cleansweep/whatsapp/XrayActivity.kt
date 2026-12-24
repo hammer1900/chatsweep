@@ -13,13 +13,17 @@ import android.os.Environment
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,10 +39,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,7 +68,11 @@ import com.cleansweep.whatsapp.diagnostics.Feedback
 import com.cleansweep.whatsapp.quarantine.QuarantineActivity
 import com.cleansweep.whatsapp.settings.HowItWorksActivity
 import com.cleansweep.whatsapp.settings.SettingsActivity
+import com.cleansweep.whatsapp.ui.ChatSweepDialog
 import com.cleansweep.whatsapp.ui.ChatSweepTheme
+import com.cleansweep.whatsapp.ui.DialogDangerButton
+import com.cleansweep.whatsapp.ui.DialogNeutralButton
+import com.cleansweep.whatsapp.ui.DialogPrimaryButton
 import com.cleansweep.whatsapp.ui.Plurals
 import com.cleansweep.whatsapp.ui.StateBlock
 import com.cleansweep.whatsapp.ui.StateCopy
@@ -112,6 +118,8 @@ class XrayActivity : ComponentActivity() {
         }
         val mediaRoot = resolveMediaRoot()
         val rootOverride = if (isDebuggable()) intent?.getStringExtra(EXTRA_ROOT) else null
+        // First 0.9.8 process on a fresh install or an upgrade starts the day-2 clock.
+        RepoNudgeStore.load(this, System.currentTimeMillis())
         setContent {
             ChatSweepTheme {
                 Surface(
@@ -187,10 +195,11 @@ private fun XrayScreen(
     var granted by remember { mutableStateOf(Environment.isExternalStorageManager()) }
     var totals by remember { mutableStateOf<List<FolderTotal>?>(null) }
     var expanded by remember { mutableStateOf<MediaFolder?>(null) }
-    var refresh by remember { mutableStateOf(0) }
+    var scanTrigger by remember { mutableStateOf(0) }
     var scanning by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var pendingClear by remember { mutableStateOf<FolderTotal?>(null) }
+    var showNudge by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf<MediaFolder?>(null) }
     var report by remember { mutableStateOf(crash) }
     val scope = rememberCoroutineScope()
@@ -225,7 +234,7 @@ private fun XrayScreen(
         if (now != granted) granted = now
     }
 
-    LaunchedEffect(granted, refresh, onboardingDone, resumeEpoch) {
+    LaunchedEffect(granted, onboardingDone, scanTrigger) {
         if (!onboardingDone) return@LaunchedEffect
         // A grant can be revoked between returning from HowItWorks/Settings and
         // this effect running; never scan on a stale permission state.
@@ -264,9 +273,35 @@ private fun XrayScreen(
             onSuccess = {
                 totals = it
                 failed = false
+                val now = System.currentTimeMillis()
+                ScanState.recordScan(context, now)
+                val coldStartScan = !coldStartScanDone
+                if (coldStartScan) coldStartScanDone = true
+                if (coldStartScan && !nudgeShownThisProcess && report == null && !showNudge) {
+                    val hasFiles = it.sumOf { folder -> folder.files } > 0
+                    val state = RepoNudgeStore.load(context, now)
+                    if (hasFiles && RepoNudge.eligible(state, now)) {
+                        RepoNudgeStore.markShown(context, state, now)
+                        nudgeShownThisProcess = true
+                        showNudge = true
+                    }
+                }
             },
             onFailure = { failed = true }
         )
+    }
+
+    // Returning to an already-open X-ray only rescans when something changed,
+    // the last scan is old, or the user asked explicitly. Rotation never rescans.
+    LaunchedEffect(resumeEpoch) {
+        if (resumeEpoch == 0) return@LaunchedEffect
+        if (!onboardingDone || !granted || scanning || totals == null) return@LaunchedEffect
+        if (!Environment.isExternalStorageManager()) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        val last = ScanState.lastScan(context)
+        if (ScanState.isDirty(context) || last == 0L || now - last >= ScanState.MAX_AGE_MS) {
+            scanTrigger++
+        }
     }
 
     Column(
@@ -328,7 +363,7 @@ private fun XrayScreen(
                     title = "Could not read",
                     body = StateCopy.ERROR,
                     actionLabel = "Retry",
-                    onAction = { failed = false; refresh++ }
+                    onAction = { failed = false; scanTrigger++ }
                 )
             } else {
                 StateBlock(title = StateCopy.LOADING, body = "Counting WhatsApp's folders.")
@@ -371,7 +406,7 @@ private fun XrayScreen(
                     if (scanning) "refreshing…" else "rescan",
                     enabled = !scanning,
                     endPadding = 0
-                ) { refresh++ }
+                ) { scanTrigger++ }
             }
         } else {
             Row(
@@ -390,7 +425,7 @@ private fun XrayScreen(
                     if (scanning) "refreshing…" else "rescan",
                     enabled = !scanning,
                     endPadding = 0
-                ) { refresh++ }
+                ) { scanTrigger++ }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -427,92 +462,149 @@ private fun XrayScreen(
 
     val target = pendingClear
     if (target != null) {
-        AlertDialog(
-            onDismissRequest = { pendingClear = null },
-            title = { Text("Clear ${target.folder.label.lowercase(Locale.US)}?") },
-            text = {
-                Text(
-                    "${Bytes.format(target.bytes)} across ${Plurals.files(target.files)}. " +
-                        "WhatsApp recreates this cache when it needs it. " +
-                        "This cannot be undone."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingClear = null
-                    clearing = target.folder
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            if (target.folder.isCache && target.folder.dirName.isNotEmpty()) {
-                                CacheCleaner.clear(
-                                    File(mediaRoot, target.folder.dirName)
-                                )
-                            }
+        ChatSweepDialog(
+            title = "Clear ${target.folder.label.lowercase(Locale.US)}?",
+            onDismissRequest = { pendingClear = null }
+        ) {
+            Text(
+                "${Bytes.format(target.bytes)} across ${Plurals.files(target.files)}. " +
+                    "WhatsApp recreates this cache when it needs it. " +
+                    "This cannot be undone.",
+                fontSize = 14.sp
+            )
+            Spacer(Modifier.height(16.dp))
+            DialogDangerButton("Delete") {
+                pendingClear = null
+                clearing = target.folder
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        if (target.folder.isCache && target.folder.dirName.isNotEmpty()) {
+                            CacheCleaner.clear(File(mediaRoot, target.folder.dirName))
                         }
-                        clearing = null
-                        refresh++
                     }
-                }) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingClear = null }) { Text("Cancel") }
+                    clearing = null
+                    ScanState.markDirty(context)
+                    scanTrigger++
+                }
             }
-        )
+            Spacer(Modifier.height(10.dp))
+            DialogNeutralButton("Cancel") { pendingClear = null }
+        }
     }
 
     val pendingReview = reviewScope
     if (pendingReview != null) {
         val sectionSuffix = pendingReview.section?.let { " · ${sectionUiLabel(it)}" } ?: ""
-        AlertDialog(
-            onDismissRequest = { reviewScope = null },
-            title = { Text("Review ${pendingReview.folder.label}$sectionSuffix") },
-            text = {
-                Column {
-                    Text(
-                        "Order this session",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    ReviewOrder.entries.forEach { option ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable { chosenOrder = option },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = chosenOrder == option,
-                                onClick = { chosenOrder = option }
-                            )
-                            Text(
-                                option.label,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(start = 8.dp)
+        ChatSweepDialog(
+            title = "Review ${pendingReview.folder.label}$sectionSuffix",
+            subtitle = "Order this session",
+            onDismissRequest = { reviewScope = null }
+        ) {
+            ReviewOrder.entries.forEach { option ->
+                val selected = chosenOrder == option
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { chosenOrder = option },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier
+                            .size(20.dp)
+                            .border(
+                                1.5.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (selected) {
+                            Box(
+                                Modifier
+                                    .size(10.dp)
+                                    .background(
+                                        MaterialTheme.colorScheme.primary,
+                                        CircleShape
+                                    )
                             )
                         }
                     }
+                    Text(
+                        option.label,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(start = 10.dp)
+                    )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    prefs.edit().putString("order", chosenOrder.name).apply()
-                    lastOrder = chosenOrder
-                    val current = pendingReview
-                    reviewScope = null
-                    val deck = Intent(context, DeckActivity::class.java)
-                        .putExtra("folder", current.folder.name)
-                        .putExtra("order", chosenOrder.name)
-                    current.section?.let { deck.putExtra("section", it.name) }
-                    rootOverride?.let { deck.putExtra("root", it) }
-                    context.startActivity(deck)
-                }) { Text("Review") }
-            },
-            dismissButton = {
-                TextButton(onClick = { reviewScope = null }) { Text("Cancel") }
             }
-        )
+            Spacer(Modifier.height(16.dp))
+            DialogPrimaryButton("Review") {
+                prefs.edit().putString("order", chosenOrder.name).apply()
+                lastOrder = chosenOrder
+                val current = pendingReview
+                reviewScope = null
+                val deck = Intent(context, DeckActivity::class.java)
+                    .putExtra("folder", current.folder.name)
+                    .putExtra("order", chosenOrder.name)
+                current.section?.let { deck.putExtra("section", it.name) }
+                rootOverride?.let { deck.putExtra("root", it) }
+                context.startActivity(deck)
+            }
+            Spacer(Modifier.height(10.dp))
+            DialogNeutralButton("Cancel") { reviewScope = null }
+        }
+    }
+
+    if (showNudge) {
+        ChatSweepDialog(
+            title = "Star ChatSweep on GitHub",
+            onDismissRequest = {
+                // Back or outside tap counts as Later; the snooze was saved on show.
+                showNudge = false
+            }
+        ) {
+            Text(
+                "ChatSweep is free and open source. A star helps others find it.",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+            DialogPrimaryButton("Star repo") {
+                val now = System.currentTimeMillis()
+                val opened = OpenActions.openUrlOrCopy(context, RepoNudge.REPO_URL)
+                if (!opened) {
+                    Toast.makeText(
+                        context,
+                        "No browser found. GitHub link copied.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                RepoNudgeStore.save(
+                    context,
+                    RepoNudge.finished(RepoNudgeStore.load(context, now), now)
+                )
+                showNudge = false
+            }
+            Spacer(Modifier.height(10.dp))
+            DialogNeutralButton("Later") {
+                val now = System.currentTimeMillis()
+                RepoNudgeStore.save(
+                    context,
+                    RepoNudge.later(RepoNudgeStore.load(context, now), now)
+                )
+                showNudge = false
+            }
+            Spacer(Modifier.height(10.dp))
+            DialogNeutralButton("Don't ask again") {
+                val now = System.currentTimeMillis()
+                RepoNudgeStore.save(
+                    context,
+                    RepoNudge.finished(RepoNudgeStore.load(context, now), now)
+                )
+                showNudge = false
+            }
+        }
     }
 }
 
@@ -528,6 +620,7 @@ private fun FolderRow(
 ) {
     val context = LocalContext.current
     val share = if (overall == 0L) 0f else (total.bytes.toFloat() / overall)
+    val placeholderOnly = total.folder.isReviewable && total.files > 0 && total.mediaFiles == 0
 
     Column(Modifier.fillMaxWidth().clickable { onToggle() }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -556,7 +649,7 @@ private fun FolderRow(
             buildString {
                 append(percent(share))
                 append(" · ")
-                append(Plurals.files(total.files))
+                if (placeholderOnly) append("empty") else append(Plurals.files(total.files))
                 if (total.folder.isCache) append(" · cache")
             },
             fontSize = 11.sp,
@@ -576,6 +669,14 @@ private fun FolderRow(
             ) {
                 when {
                     total.folder.isReviewable -> {
+                        if (placeholderOnly) {
+                            Text(
+                                "Empty. Only .nomedia placeholders are here, so there is " +
+                                    "nothing to review.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
                         if (!total.folder.isNestedPerChat) {
                             if (total.bytesIn(Section.ROOT) > 0) {
                                 SectionActionRow(
@@ -599,6 +700,7 @@ private fun FolderRow(
                         }
                         Button(onClick = { onReview(null) }) {
                             Text("Review all ${total.folder.label}")
+                        }
                         }
                     }
 
@@ -694,6 +796,12 @@ private fun SectionLine(label: String, bytes: Long) {
 }
 
 private const val SCAN_TIMEOUT_MS = 60_000L
+
+/** At most one nudge per process, reset only when the process dies. */
+private var nudgeShownThisProcess = false
+
+/** Only the first successful scan of a process may trigger the star nudge. */
+private var coldStartScanDone = false
 
 private fun percent(share: Float): String =
     String.format(Locale.US, "%.1f%%", share * 100)
