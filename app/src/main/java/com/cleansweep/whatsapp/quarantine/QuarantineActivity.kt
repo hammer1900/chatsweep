@@ -95,8 +95,11 @@ class QuarantineActivity : Activity() {
             setPadding(dp(24), dp(24), dp(24), dp(8))
             setBackgroundColor(Color.parseColor(ViewStyle.BACKGROUND))
         }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
 
-        root.addView(TextView(this).apply {
+        body.addView(TextView(this).apply {
             text = "Quarantine"
             textSize = 30f
             setTextColor(Color.parseColor(ViewStyle.TEXT))
@@ -108,9 +111,9 @@ class QuarantineActivity : Activity() {
             setTextColor(Color.parseColor(ViewStyle.MUTED))
             setPadding(0, dp(8), 0, 0)
         }
-        root.addView(summary)
+        body.addView(summary)
 
-        root.addView(TextView(this).apply {
+        body.addView(TextView(this).apply {
             text = "Gone from WhatsApp, still on the phone. Deleted for good the next " +
                 "time you open or return to ChatSweep after 3 days."
             textSize = 12f
@@ -124,7 +127,7 @@ class QuarantineActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
             visibility = TextView.GONE
         }
-        root.addView(notice)
+        body.addView(notice)
 
         restoreAllButton = ViewStyle.button(this, "Restore everything", ViewStyle.Kind.NEUTRAL) {
             var n = 0
@@ -136,7 +139,7 @@ class QuarantineActivity : Activity() {
                 if (n == 1) "Restored. It is back in New." else "$n files restored. They are back in New."
             )
         }
-        root.addView(restoreAllButton, block())
+        body.addView(restoreAllButton, block())
 
         selfTestResult = TextView(this).apply {
             textSize = 11f
@@ -146,18 +149,19 @@ class QuarantineActivity : Activity() {
         }
 
         if (isDebuggable() && !intent.getBooleanExtra(EXTRA_DEMO, false)) {
-            root.addView(ViewStyle.button(this, "Self-test (own files only)", ViewStyle.Kind.NEUTRAL) {
+            body.addView(ViewStyle.button(this, "Self-test (own files only)", ViewStyle.Kind.NEUTRAL) {
                 selfTest()
             }, block())
-            root.addView(selfTestResult)
+            body.addView(selfTestResult)
         }
 
         list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(8), 0, dp(8))
         }
+        body.addView(list)
         root.addView(
-            ScrollView(this).apply { addView(list) },
+            ScrollView(this).apply { addView(body) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         )
 
