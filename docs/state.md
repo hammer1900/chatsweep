@@ -478,6 +478,19 @@ spend time on TalkBack testing, descriptions or accessibility rounds. Existing
 labels stay as they are (no cleanup pass), gain no new requirement, and no
 accessibility claim is made anywhere.
 
+## Owner decision (2026-12-24): deck drag feedback → slot reveal
+
+The red/green glow frame around the media (`DragGlowView`) is replaced in the
+next update by the **Slot reveal** study chosen from
+[`design/2026-12-swipe-feedback.html`](design/2026-12-swipe-feedback.html)
+(option 03). No overlay on the media: the stage behind the card splits into two
+wells — mint `Keep / 90-day lease` on the left, coral `Trash / 3-day quarantine`
+on the right; the card slides aside to reveal the matching well, and a 1.5 dp
+hairline in the verdict colour traces the card edge. Same palette tokens and
+28 % commit line; words + icon carry the meaning, not colour alone. Logged
+only, not built. Watch at build time: the revealed strip is narrow at 320 dp,
+and 200 % font needs a stacked or shortened caption (`90 d` / `3 d`).
+
 ## Owner reports (logged 2026-12-20, not yet diagnosed)
 
 1. **Deck video player failed to play a video.** Owner reported that on the
@@ -637,12 +650,12 @@ moves to 0.9.8.
    §8), now requested. Future release; not built. (User request, 2026-12-14.
    Brief:
    [`design/2026-12-brief-section-balance.md`](design/2026-12-brief-section-balance.md).)
-8. Deck drag feedback: drop the TRASH/KEEP text stamps that fade over the card
-   (`trashStamp`, `keepStamp`) and show a glow frame around the media instead —
-   red for trash (drag left), green for keep (drag right), opacity following the
-   drag strength as the stamps do now. Frame follows the card's corner radius;
-   no text over the media. Colour is not the only cue: the dock labels and the
-   REJECT/CONFIRM haptics stay. Future release; not built.
+8. Deck drag feedback: **owner decision 2026-12-24 — Slot reveal** (see the
+   owner decision section above; mock:
+   [`design/2026-12-swipe-feedback.html`](design/2026-12-swipe-feedback.html)).
+   Remove `DragGlowView`'s red/green frame and put the two verdict wells behind
+   the card in the deck stage; keep the 28 % commit line and the existing
+   REJECT/CONFIRM haptics. Future release; not built.
 9. An "Other" row in the X-ray when the known folders do not add up to the
    directory total. `AI Media` / `WhatsApp AI Media` are on the reference device
    and are not in the scanner.

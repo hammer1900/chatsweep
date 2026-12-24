@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChatSweep — swipe feedback studies</title>
+<style>
+  :root{
+    --bg:#0B0D0E; --panel:#101314; --panel2:#14181A; --line:#23282B; --line2:#2E3538;
+    --app-bg:#0F1113; --surface:#171A1C; --surface2:#23282B;
+    --text:#E6EAE8; --muted:#A7B0AC;
+    --mint:#9BE3B8; --on-mint:#06251A;
+    --red:#FF8A80; --on-red:#2A0705; --danger:#B3261E;
+    --warn:#F0C674;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, "Roboto", "Segoe UI", -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--sans);
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  .wrap{max-width:1560px; margin:0 auto; padding:44px 26px 80px}
+  .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--mint); margin:0 0 14px;
+  }
+  h1{
+    font-size:clamp(32px,4.4vw,48px); line-height:1.04; letter-spacing:-.03em;
+    font-weight:700; margin:0 0 14px; max-width:900px;
+  }
+  .lede{max-width:760px; color:var(--muted); font-size:15px; margin:0 0 22px}
+  .lede strong{color:var(--text); font-weight:600}
+  .meta-row{display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-bottom:34px}
+  .chip{
+    display:inline-flex; align-items:center; gap:7px; font-size:11px; color:var(--muted);
+    border:1px solid var(--line); border-radius:999px; padding:5px 11px; background:var(--panel);
+  }
+  .dot{width:9px; height:9px; border-radius:50%; display:inline-block}
+  .hint{
+    font-size:12px; color:var(--muted); display:inline-flex; align-items:center; gap:8px;
+  }
+  .hint kbd{
+    font-family:var(--mono); font-size:10px; color:var(--text);
+    border:1px solid var(--line2); border-bottom-width:2px; border-radius:6px;
+    padding:2px 6px; background:var(--panel);
+  }
+
+  .grid{
+    display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:16px;
+    align-items:start;
+  }
+  @media (max-width: 1380px){
+    .grid{grid-template-columns:repeat(3, minmax(0, 1fr))}
+  }
+  @media (max-width: 960px){
+    .grid{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  }
+  @media (max-width: 640px){
+    .grid{grid-template-columns:1fr}
+  }
+  .study{
+    background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    padding:18px 16px 20px; display:flex; flex-direction:column; min-width:0;
+  }
+  .study-head{display:flex; align-items:baseline; gap:10px; margin-bottom:4px}
+  .num{font-family:var(--mono); font-size:11px; color:var(--mint); letter-spacing:.08em}
+  .study h2{font-size:19px; letter-spacing:-.015em; margin:0; font-weight:650}
+  .tag{font-size:12px; color:var(--muted); margin:0 0 6px}
+  .badge{
+    margin-left:auto; font-size:10px; font-family:var(--mono); letter-spacing:.06em;
+    text-transform:uppercase; color:var(--muted); border:1px solid var(--line2);
+    border-radius:999px; padding:2px 8px; white-space:nowrap;
+  }
+  .badge.pick{color:var(--mint); border-color:color-mix(in srgb, var(--mint) 45%, transparent)}
+
+  /* ---------------- phone chrome ---------------- */
+  .phone{
+    width:100%; max-width:288px; margin:16px auto 12px; padding:9px;
+    background:var(--app-bg); border:1px solid #2A3033; border-radius:32px;
+    box-shadow:0 22px 50px rgba(0,0,0,.45), 0 2px 0 rgba(255,255,255,.03) inset;
+    user-select:none; -webkit-user-select:none;
+  }
+  .screen{
+    background:var(--app-bg); border-radius:23px; padding:14px 13px 11px;
+    display:flex; flex-direction:column; gap:8px; overflow:hidden;
+  }
+  .p-head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+  .p-head > span{font-size:11.5px; letter-spacing:.04em; color:var(--muted)}
+  .done{
+    appearance:none; background:transparent; color:var(--text);
+    border:1px solid #3A4245; border-radius:13px; padding:7px 15px;
+    font:600 11.5px/1 var(--sans); pointer-events:none;
+  }
+  .p-tabs{display:flex; gap:24px; font-size:12.5px; padding:1px 1px 2px}
+  .p-tabs span{color:var(--muted)}
+  .p-tabs .active{color:var(--mint); font-weight:650}
+
+  .stage{
+    position:relative; height:312px; border-radius:7px; overflow:hidden;
+    background:#141719; touch-action:none; cursor:grab;
+    isolation:isolate;
+  }
+  .stage:active{cursor:grabbing}
+  .card{
+    position:absolute; inset:0; border-radius:5px; overflow:hidden; z-index:3;
+    background:#22262a; will-change:transform;
+    transition:transform .26s cubic-bezier(.2,.78,.25,1);
+    transform-origin:50% 60%;
+  }
+  .card.dragging{transition:none}
+  .card > svg.media{width:100%; height:100%; display:block; pointer-events:none}
+
+  .fx{position:absolute; inset:0; pointer-events:none}
+
+  .caption{display:flex; flex-direction:column; padding-top:2px}
+  .caption b{font-size:21px; font-weight:700; letter-spacing:-.01em; line-height:1.15}
+  .caption span{font-size:10.5px; color:var(--muted); margin-top:2px}
+  .p-line{height:3px; border-radius:3px; background:#2A2F32; overflow:hidden}
+  .p-line i{display:block; height:100%; width:31%; border-radius:3px; background:var(--mint)}
+  .scrub{display:flex; align-items:center; gap:9px; padding:5px 0 3px}
+  .scrub .track{position:relative; flex:1; height:2px; background:#3A4245; border-radius:2px}
+  .scrub .knob{
+    position:absolute; left:-1px; top:50%; width:11px; height:11px; border-radius:50%;
+    background:#E6EAE8; transform:translateY(-50%); box-shadow:0 0 0 3px var(--app-bg);
+  }
+  .scrub .time{font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums; letter-spacing:.02em}
+
+  .dock{display:flex; gap:7px; align-items:stretch}
+  .btn{
+    position:relative; overflow:hidden; border:0; background:transparent;
+    font:600 13px/1 var(--sans); border-radius:17px; height:48px; display:flex;
+    align-items:center; justify-content:center; pointer-events:none;
+    transition:opacity .16s ease, transform .16s ease, box-shadow .16s ease;
+  }
+  .btn > span{position:relative; z-index:2}
+  .btn .fill{position:absolute; inset:0; z-index:1; opacity:0}
+  .btn .bar{position:absolute; left:0; bottom:0; height:3px; width:0; z-index:3; opacity:.7}
+  .btn.trash{flex:1; color:var(--red); border:1px solid var(--danger); background:transparent}
+  .btn.undo{flex:0 0 72px; color:var(--muted); border:1px solid #3A4245; background:transparent}
+  .btn.keep{flex:1; color:var(--on-mint); background:var(--mint); font-weight:700}
+  .p-foot{font-size:10px; color:var(--muted); padding-top:1px}
+
+  /* ---------------- 00 current glow ---------------- */
+  .phone[data-variant="current"] .fx-glow{
+    opacity:var(--p);
+    box-shadow:
+      inset 0 0 0 2px var(--c),
+      inset 0 0 16px 5px color-mix(in srgb, var(--c) 42%, transparent);
+  }
+
+  /* ---------------- 01 edge slice ---------------- */
+  .fx-edge .edge-wash{
+    position:absolute; top:0; bottom:0; width:60%; opacity:var(--p);
+  }
+  /* feedback rides the trailing edge, the part of the card that stays on screen */
+  .phone[data-dir="right"] .fx-edge .edge-wash{
+    left:0; background:linear-gradient(to right,
+      color-mix(in srgb, var(--c) 52%, transparent), transparent);
+  }
+  .phone[data-dir="left"] .fx-edge .edge-wash{
+    right:0; background:linear-gradient(to left,
+      color-mix(in srgb, var(--c) 52%, transparent), transparent);
+  }
+  .fx-edge .edge-bar{
+    position:absolute; top:0; bottom:0; width:2px; background:var(--c);
+    opacity:calc(.28 + .72 * var(--p));
+  }
+  .phone[data-dir="right"] .fx-edge .edge-bar{left:0}
+  .phone[data-dir="left"] .fx-edge .edge-bar{right:0}
+  .fx-edge .edge-chip{
+    position:absolute; top:13px; display:flex; flex-direction:column;
+    padding:8px 12px 7px; border-radius:12px;
+    background:rgba(15,17,19,.78); backdrop-filter:blur(7px);
+    border:1px solid color-mix(in srgb, var(--c) 72%, transparent);
+    color:var(--c); opacity:var(--p);
+    transform:translateY(calc((1 - var(--p)) * 7px)) scale(calc(.92 + .08 * var(--p)));
+  }
+  .phone[data-dir="right"] .fx-edge .edge-chip{left:12px; align-items:flex-start}
+  .phone[data-dir="left"] .fx-edge .edge-chip{right:12px; align-items:flex-end}
+  .fx-edge .edge-chip b{
+    font-size:12.5px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; line-height:1.15;
+  }
+  .fx-edge .edge-chip small{
+    font-size:9.5px; letter-spacing:.02em; margin-top:1px;
+    color:color-mix(in srgb, var(--c) 82%, #fff);
+  }
+  .card.armed .fx-edge .edge-chip{
+    background:var(--c); border-color:var(--c); color:var(--on-c);
+    transform:translateY(0) scale(1.03);
+  }
+  .card.armed .fx-edge .edge-chip small{color:var(--on-c); opacity:.86}
+
+  /* ---------------- 02 ink stamp ---------------- */
+  .fx-stamp{display:flex; align-items:flex-start}
+  .fx-stamp .stamp{
+    display:flex; flex-direction:column; align-items:center; gap:1px;
+    border:2px solid var(--c); border-radius:10px; padding:6px 9px 5px;
+    color:var(--c); background:rgba(15,17,19,.58); backdrop-filter:blur(5px);
+    opacity:calc(var(--p) * 1.12);
+    transform:scale(calc(.82 + .2 * var(--p))) rotate(var(--rot, 0deg));
+  }
+  .phone[data-dir="right"] .fx-stamp .stamp{--rot:-7deg; margin:17px 0 0 14px}
+  .phone[data-dir="left"] .fx-stamp .stamp{--rot:7deg; margin:17px 14px 0 auto}
+  .fx-stamp .stamp b{
+    font-size:16.5px; font-weight:800; letter-spacing:.11em; text-transform:uppercase; line-height:1;
+  }
+  .fx-stamp .stamp small{
+    font-size:8px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; line-height:1.2;
+  }
+  .card.armed .fx-stamp .stamp{
+    background:var(--c); color:var(--on-c);
+    box-shadow:0 0 0 1.5px rgba(15,17,19,.92), 0 0 0 3.5px var(--c);
+  }
+
+  /* ---------------- 03 slot reveal ---------------- */
+  .well{display:none; position:absolute; top:0; bottom:0; width:52%; padding:13px 9px; z-index:1}
+  .phone[data-variant="slot"] .well{display:flex}
+  .well.left{left:0; background:#0F1B15; justify-content:flex-start; color:var(--mint)}
+  .well.right{right:0; background:#1F1312; justify-content:flex-end; color:var(--red)}
+  .well-inner{
+    width:54px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:5px;
+  }
+  .well-inner svg{width:22px; height:22px}
+  .well-inner b{font-size:10.5px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; line-height:1}
+  .well-inner small{font-size:8.5px; color:var(--muted); line-height:1.2}
+  .fx-hairline{
+    border:1.5px solid var(--c);
+    opacity:calc(.9 * var(--p));
+  }
+
+  /* ---------------- 04 dock talk ---------------- */
+  .fx-chip{
+    inset:auto; position:absolute; top:14px; left:12px;
+    display:flex; align-items:center; gap:6px; padding:6px 11px 6px 9px;
+    border-radius:999px; background:rgba(15,17,19,.8); backdrop-filter:blur(6px);
+    border:1px solid color-mix(in srgb, var(--c) 55%, transparent);
+    color:var(--c); opacity:var(--p);
+  }
+  .phone[data-dir="left"] .fx-chip{left:auto; right:12px}
+  .fx-chip svg{width:13px; height:13px; display:block}
+  .fx-chip b{font-size:10.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; line-height:1}
+  .phone[data-variant="dock"] .btn.trash .fill{background:var(--danger)}
+  .phone[data-variant="dock"][data-dir="left"] .btn.trash .fill{opacity:var(--p)}
+  .phone[data-variant="dock"][data-dir="left"] .btn.trash{
+    transform:scale(calc(1 + .05 * var(--p)));
+    box-shadow:0 0 0 2px var(--app-bg), 0 0 0 4px var(--red);
+  }
+  .phone[data-variant="dock"][data-dir="left"] .btn.trash .bar{width:calc(var(--p) * 100%); background:#fff}
+  .phone[data-variant="dock"][data-dir="left"] .btn.keep{opacity:calc(1 - .62 * var(--p))}
+  .phone[data-variant="dock"][data-dir="right"] .btn.keep{
+    transform:scale(calc(1 + .05 * var(--p)));
+    box-shadow:0 0 0 2px var(--app-bg), 0 0 0 4px var(--mint);
+  }
+  .phone[data-variant="dock"][data-dir="right"] .btn.keep .bar{
+    width:calc(var(--p) * 100%); background:var(--on-mint); opacity:.6;
+  }
+  .phone[data-variant="dock"][data-dir="right"] .btn.trash{opacity:calc(1 - .62 * var(--p))}
+
+  /* ---------------- demo controls + notes ---------------- */
+  .demo-row{display:flex; justify-content:center; gap:8px; margin:2px 0 16px}
+  .demo-btn{
+    appearance:none; background:transparent; color:var(--muted); border:1px solid var(--line2);
+    border-radius:999px; padding:6px 12px; font:600 11px/1 var(--sans); cursor:pointer;
+    transition:color .15s, border-color .15s, background .15s;
+  }
+  .demo-btn:hover{color:var(--text); border-color:#465055; background:var(--panel2)}
+  .demo-btn:focus-visible{outline:2px solid var(--mint); outline-offset:2px}
+  .notes{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:9px}
+  .notes li{font-size:12.5px; color:var(--muted); line-height:1.5; padding-left:50px; position:relative}
+  .notes li b{
+    position:absolute; left:0; top:0; font-family:var(--mono); font-size:9.5px;
+    letter-spacing:.06em; text-transform:uppercase; color:var(--muted);
+    border:1px solid var(--line); border-radius:5px; padding:2px 5px; line-height:1.3;
+    background:var(--panel2);
+  }
+  .notes li strong{color:var(--text); font-weight:600}
+  .notes li.warn b{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 40%, transparent)}
+
+  /* ---------------- comparison ---------------- */
+  .compare{margin-top:34px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:24px}
+  .compare h3{font-size:17px; margin:0 0 4px; letter-spacing:-.01em}
+  .compare p.sub{font-size:12.5px; color:var(--muted); margin:0 0 18px}
+  .table-wrap{overflow-x:auto}
+  table{border-collapse:collapse; width:100%; min-width:680px; font-size:12.5px}
+  th,td{text-align:left; padding:11px 14px 11px 0; border-top:1px solid var(--line); vertical-align:top}
+  thead th{
+    border-top:0; font-family:var(--mono); font-size:10px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--muted); font-weight:500; padding-bottom:8px;
+  }
+  td:first-child{color:var(--text); font-weight:600; white-space:nowrap; padding-right:22px}
+  td{color:var(--muted)}
+  td .m{color:var(--mint)}
+  td .r{color:var(--red)}
+  td .w{color:var(--warn)}
+  .verdict{
+    margin-top:22px; padding-top:18px; border-top:1px solid var(--line);
+    font-size:13px; color:var(--muted); max-width:900px;
+  }
+  .verdict strong{color:var(--text); font-weight:600}
+  footer.page-foot{margin-top:26px; font-size:11px; color:#6f7975; font-family:var(--mono); letter-spacing:.03em}
+
+  @media (max-width: 560px){
+    .wrap{padding:28px 14px 60px}
+    .study{padding:16px}
+    .phone{width:100%; max-width:300px; padding:8px}
+    .notes li{padding-left:0; padding-top:18px}
+    .notes li b{top:0}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card{transition:none}
+    .btn{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- shared svg defs -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".35" y2="1">
+      <stop offset="0" stop-color="#23222E"/>
+      <stop offset=".34" stop-color="#5B3640"/>
+      <stop offset=".66" stop-color="#B46B48"/>
+      <stop offset="1" stop-color="#E8B272"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#FFE6B4" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#F6B872" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#F6B872" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B1B1D"/>
+      <stop offset="1" stop-color="#120E10"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#402521"/>
+      <stop offset="1" stop-color="#1A1213"/>
+    </linearGradient>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M9 7V5.2c0-.7.5-1.2 1.2-1.2h3.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.9 11.2c.1 1 .9 1.8 1.9 1.8h5.4c1 0 1.8-.8 1.9-1.8L17.5 7M10 11v5M14 11v5"
+        fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.5l4.4 4.4L19 7.5"
+        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">ChatSweep · design study · 24 Dec 2026</p>
+    <h1>Swipe feedback, four ways.</h1>
+    <p class="lede">
+      Today a drag paints a red or green <strong>neon frame around all four edges</strong> of the card.
+      It shouts over the photo, reads as a glow, and carries no words — only hue.
+      The studies below keep the same deck, the same palette and the same 28 % commit
+      point, and change only what the drag itself says back.
+    </p>
+    <div class="meta-row">
+      <span class="chip"><i class="dot" style="background:#9BE3B8"></i>Keep · #9BE3B8</span>
+      <span class="chip"><i class="dot" style="background:#FF8A80"></i>Trash · #FF8A80</span>
+      <span class="chip">commit at 28 % of card width</span>
+      <span class="hint"><kbd>drag</kbd> the card left or right in any frame, or use the demo buttons</span>
+    </div>
+  </header>
+
+  <main class="grid">
+
+    <!-- 00 current -->
+    <article class="study">
+      <div class="study-head">
+        <span class="num">00</span>
+        <h2>Current glow</h2>
+        <span class="badge">baseline</span>
+      </div>
+      <p class="tag">Three stacked strokes on all four edges, red or green.</p>
+      <div class="phone" data-variant="current"></div>
+      <div class="demo-row">
+        <button class="demo-btn" data-dir="-1">← Trash</button>
+        <button class="demo-btn" data-dir="1">Keep →</button>
+      </div>
+      <ul class="notes">
+        <li><b>problem</b><strong>Neon frame.</strong> It is the loudest thing on screen and it sits directly on top of the media.</li>
+        <li><b>problem</b><strong>Colour-only.</strong> No word, no icon, no consequence — you have to remember which side means what.</li>
+        <li><b>problem</b><strong>Same both ways.</strong> Direction is only expressed as hue, not as movement.</li>
+      </ul>
+    </article>
+
+    <!-- 01 edge slice -->
+    <article class="study">
+      <div class="study-head">
+        <span class="num">01</span>
+        <h2>Edge slice</h2>
+      </div>
+      <p class="tag">One wash of colour from the edge that stays in view, plus a quiet two-line tag.</p>
+      <div class="phone" data-variant="edge"></div>
+      <div class="demo-row">
+        <button class="demo-btn" data-dir="-1">← Trash</button>
+        <button class="demo-btn" data-dir="1">Keep →</button>
+      </div>
+      <ul class="notes">
+        <li><b>what</b>The four-sided frame is gone. Only the edge that stays with the card lights up and bleeds inward; a compact tag (“Keep / 90-day lease” or “Trash / 3-day quarantine”) rides the same corner and flips to solid at the commit line.</li>
+        <li><b>why</b>Direction becomes spatial, not just red vs green. The centre of the photo stays clean, and the words carry the meaning without relying on colour alone.</li>
+        <li><b>cost</b><strong>Low.</strong> A gradient, a 2 px edge and one pill — can replace the drawing code inside the existing overlay view.</li>
+      </ul>
+    </article>
+
+    <!-- 02 ink stamp -->
+    <article class="study">
+      <div class="study-head">
+        <span class="num">02</span>
+        <h2>Ink stamp</h2>
+        <span class="badge pick">strongest read</span>
+      </div>
+      <p class="tag">A stamped verdict, like the session receipt. No frame at all.</p>
+      <div class="phone" data-variant="stamp"></div>
+      <div class="demo-row">
+        <button class="demo-btn" data-dir="-1">← Trash</button>
+        <button class="demo-btn" data-dir="1">Keep →</button>
+      </div>
+      <ul class="notes">
+        <li><b>what</b>A rotated stamp presses onto the card as you drag — double-ruled outline, uppercase word and the consequence underneath. Past the commit line it fills solid, like ink hitting paper.</li>
+        <li><b>why</b>It is the clearest read of the four: shape, word and colour all agree, and it matches the ledger/receipt language already used in the summary and quarantine. The photo itself is never washed over.</li>
+        <li class="warn"><b>watch</b>Swipes + stamps carry a dating-app echo. Keeping it utilitarian (border + tracked caps, no hearts, no tilt gimmick) makes it read as a ledger stamp instead.</li>
+        <li><b>cost</b><strong>Low.</strong> One composed view with a border and two text lines.</li>
+      </ul>
+    </article>
+
+    <!-- 03 slot reveal -->
+    <article class="study">
+      <div class="study-head">
+        <span class="num">03</span>
+        <h2>Slot reveal</h2>
+      </div>
+      <p class="tag">The feedback lives behind the card: the thing you are sliding it into.</p>
+      <div class="phone" data-variant="slot"></div>
+      <div class="demo-row">
+        <button class="demo-btn" data-dir="-1">← Trash</button>
+        <button class="demo-btn" data-dir="1">Keep →</button>
+      </div>
+      <ul class="notes">
+        <li><b>what</b>No overlay on the media at all. Behind the card the stage splits into two wells — mint “Keep / 90-day lease” on the left, coral “Trash / 3-day quarantine” on the right. Dragging slides the card aside and the well is revealed; a hairline traces the card edge.</li>
+        <li><b>why</b>The quietest and most native-feeling. Consequence becomes a <em>place</em> the file goes, which fits the X-ray / where-things-go idea, and the photo stays untouched to the last pixel.</li>
+        <li class="warn"><b>watch</b>At 28 % (≈72 px on a 256 px stage) there is only a narrow strip to fit the label, and 200 % font will need a stacked or shortened caption (“90 d / 3 d”).</li>
+        <li><b>cost</b><strong>Medium.</strong> One clipped back layer with two zones behind the card in the existing stage.</li>
+      </ul>
+    </article>
+
+    <!-- 04 dock talk -->
+    <article class="study">
+      <div class="study-head">
+        <span class="num">04</span>
+        <h2>Dock talk</h2>
+      </div>
+      <p class="tag">The dock answers back; the card barely speaks.</p>
+      <div class="phone" data-variant="dock"></div>
+      <div class="demo-row">
+        <button class="demo-btn" data-dir="-1">← Trash</button>
+        <button class="demo-btn" data-dir="1">Keep →</button>
+      </div>
+      <ul class="notes">
+        <li><b>what</b>The matching dock button fills, lifts and rings, the other fades to roughly a third, and a progress bar runs along the button until commit. The card gets only a small top-centre tag (“Keep” / “Trash”) so your eye on the media still gets a cue.</li>
+        <li><b>why</b>It ties the gesture to the two real buttons — the best discoverability of the four, and it moves only the controls that actually change.</li>
+        <li class="warn"><b>watch</b>The dock is far from the thumb. Without the small card tag it would be too easy to miss while watching the photo.</li>
+        <li><b>cost</b><strong>Low–medium.</strong> Button state + a tiny chip; the extra motion lives in the existing dock.</li>
+      </ul>
+    </article>
+
+  </main>
+
+  <section class="compare">
+    <h3>At a glance</h3>
+    <p class="sub">Same palette, same threshold, same haptics on commit — only the visual feedback changes.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Study</th>
+            <th>Direction at a glance</th>
+            <th>Photo stays clean</th>
+            <th>Words, not just colour</th>
+            <th>Android effort</th>
+            <th>Best if</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>00 Current glow</td>
+            <td class="r">hue only</td>
+            <td>no</td>
+            <td>no</td>
+            <td>—</td>
+            <td>you want to keep the existing stroke code</td>
+          </tr>
+          <tr>
+            <td>01 Edge slice</td>
+            <td class="m">good — spatial + colour</td>
+            <td class="m">mostly</td>
+            <td class="m">yes (tag)</td>
+            <td>low</td>
+            <td>you want the smallest change that fixes the neon</td>
+          </tr>
+          <tr>
+            <td>02 Ink stamp</td>
+            <td class="m">strongest</td>
+            <td class="m">yes</td>
+            <td class="m">yes</td>
+            <td>low</td>
+            <td>the decision moment should feel stamped and final</td>
+          </tr>
+          <tr>
+            <td>03 Slot reveal</td>
+            <td class="m">good — reveals a place</td>
+            <td class="m">yes, fully</td>
+            <td class="m">yes</td>
+            <td>medium</td>
+            <td>you want the calmest, most photo-first deck</td>
+          </tr>
+          <tr>
+            <td>04 Dock talk</td>
+            <td class="w">fair — at the dock</td>
+            <td class="m">yes</td>
+            <td class="m">yes (tag + buttons)</td>
+            <td>low–medium</td>
+            <td>you want swipes to teach the buttons</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="verdict">
+      <strong>If it were mine:</strong> ship <strong>02 Ink stamp</strong> for an unmistakable, on-brand decision moment — or
+      <strong>03 Slot reveal</strong> if you would rather the deck stay almost silent and let the media lead.
+      01 is the safest low-risk replacement for the current glow, and 04 pairs well as a supporting state with any of them
+      (the dock can still respond without being the only cue).
+    </p>
+  </section>
+
+  <footer class="page-foot">mocks only · nothing in the app changed · palette from ViewStyle.kt</footer>
+</div>
+
+<script>
+(function(){
+  const KEEP  = { c:'#9BE3B8', on:'#06251A', word:'Keep',  sub:'90-day lease' };
+  const TRASH = { c:'#FF8A80', on:'#2A0705', word:'Trash', sub:'3-day quarantine' };
+
+  const MEDIA = `
+    <svg class="media" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="400" height="500" fill="url(#sky)"/>
+      <circle cx="268" cy="150" r="150" fill="url(#sun)"/>
+      <circle cx="268" cy="150" r="52" fill="#FFE3B0" opacity=".92"/>
+      <circle cx="84" cy="118" r="17" fill="#FFD9A0" opacity=".38"/>
+      <circle cx="132" cy="76" r="9" fill="#FFD9A0" opacity=".3"/>
+      <circle cx="332" cy="86" r="11" fill="#FFD9A0" opacity=".34"/>
+      <circle cx="46" cy="206" r="8" fill="#FFD9A0" opacity=".26"/>
+      <circle cx="200" cy="44" r="14" fill="#FFD9A0" opacity=".22"/>
+      <circle cx="356" cy="224" r="20" fill="#FFD9A0" opacity=".24"/>
+      <path d="M0 352 C 78 300, 150 336, 222 318 C 298 298, 350 330, 400 312 L400 500 L0 500 Z" fill="url(#hill2)" opacity=".9"/>
+      <path d="M0 398 C 64 364, 138 402, 214 384 C 292 366, 346 394, 400 378 L400 500 L0 500 Z" fill="url(#hill1)"/>
+      <path d="M38 500 C 52 430, 84 404, 118 402 C 154 400, 180 440, 194 500 Z" fill="#0E0B0C" opacity=".72"/>
+      <path d="M236 500 C 250 442, 286 416, 320 424 C 350 430, 372 462, 378 500 Z" fill="#0E0B0C" opacity=".68"/>
+    </svg>`;
+
+  const FX = {
+    current: `<div class="fx fx-glow"></div>`,
+    edge: `<div class="fx fx-edge">
+        <i class="edge-wash"></i>
+        <i class="edge-bar"></i>
+        <div class="edge-chip"><b data-word></b><small data-sub></small></div>
+      </div>`,
+    stamp: `<div class="fx fx-stamp">
+        <div class="stamp"><b data-word></b><small data-sub></small></div>
+      </div>`,
+    slot: `<div class="fx fx-hairline"></div>`,
+    dock: `<div class="fx fx-chip">
+        <span class="chip-ico"></span><b data-word></b>
+      </div>`
+  };
+
+  function icon(id){
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"></use></svg>`;
+  }
+
+  function phoneMarkup(variant){
+    return `
+      <div class="screen">
+        <div class="p-head"><span>Video · received</span><button class="done" tabindex="-1">Done</button></div>
+        <div class="p-tabs"><span class="active">New 5</span><span>Revisit 0</span></div>
+        <div class="stage">
+          <div class="well left"><div class="well-inner">${icon('i-check')}<b>Keep</b><small>90-day lease</small></div></div>
+          <div class="well right"><div class="well-inner">${icon('i-trash')}<b>Trash</b><small>3-day quarantine</small></div></div>
+          <div class="card">
+            ${MEDIA}
+            ${FX[variant] || ''}
+          </div>
+        </div>
+        <div class="caption"><b>1.73 MB</b><span>1 Jun 2026 · 1 / 5</span></div>
+        <div class="p-line"><i></i></div>
+        <div class="scrub">
+          <div class="track"><span class="knob"></span></div>
+          <span class="time">--:-- / --:--</span>
+        </div>
+        <div class="dock">
+          <button class="btn trash" tabindex="-1"><i class="fill"></i><i class="bar"></i><span>Trash</span></button>
+          <button class="btn undo" tabindex="-1">Undo</button>
+          <button class="btn keep" tabindex="-1"><i class="bar"></i><span>Keep</span></button>
+        </div>
+        <div class="p-foot">0 B reclaimable in quarantine</div>
+      </div>`;
+  }
+
+  function lerpColor(a, b, t){
+    const pa = a.match(/\w\w/g).map(h => parseInt(h,16));
+    const pb = b.match(/\w\w/g).map(h => parseInt(h,16));
+    const p = pa.map((v,i) => Math.round(v + (pb[i]-v)*t));
+    return `rgb(${p[0]}, ${p[1]}, ${p[2]})`;
+  }
+
+  class Mock {
+    constructor(phoneEl){
+      this.root = phoneEl;
+      this.variant = phoneEl.dataset.variant;
+      phoneEl.innerHTML = phoneMarkup(this.variant);
+      this.stage = phoneEl.querySelector('.stage');
+      this.card = phoneEl.querySelector('.card');
+      this.wordEls = [...phoneEl.querySelectorAll('[data-word]')];
+      this.subEls = [...phoneEl.querySelectorAll('[data-sub]')];
+      this.chipIco = phoneEl.querySelector('.chip-ico');
+      this.trashLabel = phoneEl.querySelector('.btn.trash span');
+      this.dir = '';
+      this.raf = null;
+      this.bind();
+      this.apply(0);
+    }
+
+    bind(){
+      const stage = this.stage, card = this.card;
+      let dragging = false, startX = 0;
+
+      const onDown = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        this.stopDemo();
+        dragging = true;
+        startX = e.clientX;
+        card.classList.add('dragging');
+        try { stage.setPointerCapture(e.pointerId); } catch(_) {}
+      };
+      const onMove = (e) => {
+        if (!dragging) return;
+        const w = stage.clientWidth;
+        const max = w * 0.58;
+        const dx = Math.max(-max, Math.min(max, e.clientX - startX));
+        this.apply(dx);
+      };
+      const onUp = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        card.classList.remove('dragging');
+        this.apply(0);
+        try { stage.releasePointerCapture(e.pointerId); } catch(_) {}
+      };
+
+      stage.addEventListener('pointerdown', onDown);
+      stage.addEventListener('pointermove', onMove);
+      stage.addEventListener('pointerup', onUp);
+      stage.addEventListener('pointercancel', onUp);
+      stage.addEventListener('dragstart', e => e.preventDefault());
+    }
+
+    setDir(dir){
+      if (dir === this.dir) return;
+      this.dir = dir;
+      if (dir){
+        const d = dir === 'right' ? KEEP : TRASH;
+        this.root.dataset.dir = dir;
+        this.wordEls.forEach(el => el.textContent = d.word);
+        this.subEls.forEach(el => el.textContent = d.sub);
+        if (this.chipIco){
+          this.chipIco.innerHTML = icon(dir === 'right' ? 'i-check' : 'i-trash');
+        }
+      } else {
+        delete this.root.dataset.dir;
+      }
+    }
+
+    apply(dx){
+      const w = this.stage.clientWidth || 256;
+      const threshold = w * 0.28;
+      const p = Math.min(1, Math.abs(dx) / threshold);
+      const dir = dx > 0.5 ? 'right' : dx < -0.5 ? 'left' : '';
+
+      this.card.style.transform =
+        `translateX(${dx.toFixed(2)}px) rotate(${(dx / w * 11).toFixed(3)}deg)`;
+
+      const d = dir === 'right' ? KEEP : dir === 'left' ? TRASH : null;
+      this.root.style.setProperty('--p', p.toFixed(3));
+      if (d){
+        this.root.style.setProperty('--c', d.c);
+        this.root.style.setProperty('--on-c', d.on);
+      }
+      this.setDir(dir);
+      this.card.classList.toggle('armed', p >= 1 && !!dir);
+
+      if (this.variant === 'dock' && this.trashLabel){
+        // label contrast follows the red fill as it comes in
+        const t = dir === 'left' ? p : 0;
+        this.trashLabel.style.color = lerpColor('FF8A80', 'FFFFFF', t);
+      }
+    }
+
+    demo(direction){
+      this.stopDemo();
+      const w = this.stage.clientWidth;
+      const target = direction * w * 0.42;
+      const t0 = performance.now();
+      const ease = k => 1 - Math.pow(1 - k, 3);
+      let phase = 'in', holdStart = 0;
+      this.card.classList.add('dragging');
+
+      const tick = (t) => {
+        if (phase === 'in'){
+          const k = Math.min(1, (t - t0) / 360);
+          this.apply(target * ease(k));
+          if (k >= 1){ phase = 'hold'; holdStart = t; }
+          this.raf = requestAnimationFrame(tick);
+        } else if (phase === 'hold'){
+          if (t - holdStart < 620){
+            this.raf = requestAnimationFrame(tick);
+          } else {
+            this.raf = null;
+            this.card.classList.remove('dragging');
+            this.apply(0);
+          }
+        }
+      };
+      this.raf = requestAnimationFrame(tick);
+    }
+
+    stopDemo(){
+      if (this.raf){
+        cancelAnimationFrame(this.raf);
+        this.raf = null;
+        this.card.classList.remove('dragging');
+      }
+    }
+  }
+
+  const mocks = new Map();
+  document.querySelectorAll('.phone[data-variant]').forEach(el => {
+    mocks.set(el, new Mock(el));
+  });
+
+  document.querySelectorAll('.study').forEach(study => {
+    const phone = study.querySelector('.phone');
+    const mock = mocks.get(phone);
+    if (!mock) return;
+    study.querySelectorAll('.demo-btn').forEach(btn => {
+      btn.addEventListener('click', () => mock.demo(Number(btn.dataset.dir)));
+    });
+  });
+
+  // optional static preview: ?dx=76 shows every frame mid-swipe right
+  const params = new URLSearchParams(location.search);
+  const staticPreview = params.has('dx');
+  if (staticPreview){
+    const dx = Number(params.get('dx')) || 0;
+    mocks.forEach(m => { m.card.classList.add('dragging'); m.apply(dx); });
+  }
+
+  // keep card sized correctly if the grid reflows
+  window.addEventListener('resize', () => {
+    if (!staticPreview) mocks.forEach(m => { if (!m.raf) m.apply(0); });
+  });
+})();
+</script>
+</body>
+</html>
