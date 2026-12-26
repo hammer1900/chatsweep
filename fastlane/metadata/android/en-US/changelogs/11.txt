@@ -1,0 +1,8 @@
+0.9.8 — previews, grouping and fixes.
+
+- Quarantine grouped by type with thumbnails; tap to preview image, video, audio, text, CSV or PDF.
+- PDFs get a page-1 preview and open in a built-in pager.
+- X-ray refreshes on cold start, after changes, or when totals are 10 minutes old.
+- One-time deck gesture hint; videos this phone cannot decode say so plainly.
+- Settings links to Discord and GitHub; a one-time nudge offers to star the repo.
+- Compact dark dialogs, consistent caption spacing, .part and .nomedia fixes; Open-with removed.

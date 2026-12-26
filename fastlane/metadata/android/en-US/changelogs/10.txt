@@ -1,0 +1,7 @@
+0.9.7 — review by section, and choose the order.
+
+- X-ray: tap a folder for its Received, Sent and Private split; review one section or the whole folder.
+- Choose Oldest first or Largest first before a session; the last choice is remembered.
+- Video scrubber with a 48 dp touch band, plus a red/green glow frame while dragging.
+- X-ray refreshes on resume with a quiet "refreshing…" marker and a 60 s timeout.
+- Settings feedback draft no longer prints an email address; plural fix for Forget 1 decisions.

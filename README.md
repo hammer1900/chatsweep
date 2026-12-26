@@ -4,12 +4,13 @@ A storage cleaner for WhatsApp media on Android. It shows where the space went,
 then lets you clear it one file at a time, without guessing.
 
 [![Release](https://img.shields.io/github/v/release/hammer1900/chatsweep?label=release)](https://github.com/hammer1900/chatsweep/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/hammer1900/chatsweep/total?label=downloads&color=3DDC84)](https://github.com/hammer1900/chatsweep/releases)
 [![License](https://img.shields.io/github/license/hammer1900/chatsweep?label=license)](LICENSE)
 [![Platform](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](#install)
 
 [**Install from Orion Store**](https://orionstore.pages.dev)
 · [latest APK](https://github.com/hammer1900/chatsweep/releases/latest)
-· Android 11+ · 6.6 MB · signed
+· Android 11+ · 6.6 MB · signed · 1,000+ downloads
 
 ![ChatSweep](docs/images/hero.png)
 
@@ -19,7 +20,8 @@ then lets you clear it one file at a time, without guessing.
 |---|---|---|
 | ![X-ray](docs/images/01-xray.png) | ![Deck](docs/images/02-deck-video.png) | ![Quarantine](docs/images/04-quarantine.png) |
 
-**Status:** 0.9.8, signed release on GitHub. Website:
+**Status:** 0.9.8, signed release on GitHub — **1,018 downloads** across releases
+so far (26 Dec 2026; the badge above is live). Website:
 <https://hammer1900.github.io/chatsweep/>. Orion listing is live; F-Droid is
 planned after 2027-03-03. Current state, build and release ritual:
 [`docs/state.md`](docs/state.md).
@@ -37,7 +39,7 @@ Android 11 or newer; no Play Store, no account.
 The release is signed by `CN=ChatSweep`. To check a download:
 
 ```sh
-apksigner verify --print-certs chatsweep-v0.9.7-release.apk
+apksigner verify --print-certs chatsweep-v0.9.8-release.apk
 ```
 
 ## See it move
@@ -49,17 +51,28 @@ The clip uses generated demo media, not anyone's files.
 
 ## What it does
 
-- **X-ray** — ranks WhatsApp's media folders by size, and shows how each splits
-  into received / sent / private. Each non-empty section can start its own
-  review, with the whole folder still one tap away. Read-only for media; cache
-  folders can be cleared after a confirmation.
-- **Deck** — one file at a time, **Oldest first** or **Largest first**. Drag
-  left to trash, right to keep (a red or green frame follows the drag), tap to
-  play. Two piles: files you have not seen, and files whose keep has expired.
-  Done shows what the visit did.
-- **Quarantine** — trashed files are moved here, not deleted. Undo puts them
-  back; anything older than three days is deleted automatically the next time
-  the app starts, or you can purge now.
+- **X-ray** — ranks WhatsApp's media folders by size and totals them. Tap a
+  folder to see its Received / Sent / Private split, then review one section
+  or the whole folder. Cache folders can be cleared after a confirmation.
+  Totals refresh on a cold start, after changes, or when they are 10 minutes
+  old; `rescan` is always there. Read-only for media.
+- **Deck** — one file at a time, sorted **Oldest first** or **Largest first**
+  (your last choice is remembered). Drag left to trash, right to keep, tap to
+  play; the first visit shows a one-time gesture hint. Video and audio get a
+  scrubber; PDFs show a page-1 preview and open in a built-in pager, and other
+  documents get a type tile. A video this phone cannot decode says so plainly.
+  Done shows what the visit did, and a duplicate badge flags files identical
+  to ones you already keep.
+- **Preview mode** — tap a quarantined file to open a preview with Restore and
+  Close. Images, video, audio, text, CSV and PDF are viewable now; PDFs page
+  through with **Prev** / **Next**. More document types are planned for future
+  updates.
+- **Quarantine** — trashed files are moved here, not deleted, grouped by type
+  with thumbnails. Restore puts them back; anything older than three days is
+  deleted automatically the next time the app starts, or you can purge now.
+- **Settings** — How it works, a feedback draft, links to the ChatSweep
+  Discord and GitHub repository, and Forget all decisions. A one-time nudge
+  offers to star the repo.
 
 A keep is a 90-day lease, not a promise. Old keeps come back for re-approval in
 the Revisit pile, oldest first, so the archive stays honest without nagging you.
@@ -114,8 +127,8 @@ Needs JDK 17+ and an Android SDK with platform 36.
 
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew assembleDebug      # chatsweep-v0.9.7-debug-debug.apk
-./gradlew testDebugUnitTest  # 83 unit tests
+./gradlew assembleDebug      # chatsweep-v0.9.8-debug-debug.apk
+./gradlew testDebugUnitTest  # 93 unit tests
 ```
 
 A release build also needs signing material, which is deliberately not in this

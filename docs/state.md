@@ -1,6 +1,6 @@
 # ChatSweep — state
 
-Last verified 2026-12-24. This is the public resumption point; private
+Last verified 2026-12-26. This is the public resumption point; private
 measurements and device details stay out of this repository.
 
 ## What it is
@@ -94,7 +94,8 @@ First pass:
 
 0.9.6 is released (2026-12-11): the look, first run, honest totals, decimal
 units, the expiry trigger fix and the audit from 0.9.5. The four store
-screenshots are pushed to `main`; the README clip still shows 0.9.5. The Orion description was updated on
+screenshots are pushed to `main`; the README clip now shows 0.9.8 (refreshed
+2026-12-26). The Orion description was updated on
 2026-12-07 for 0.9.5; the 0.9.6 metadata and screenshot update is still to be
 filed through the store client, because the listing keeps serving cached
 images.
@@ -194,21 +195,22 @@ copies and duplicate work remain deferred.
    session with the Trash/Keep buttons and never discover swipe). Exact copies /
    duplicate work stays deferred. Owner direction (2026-12-17): mainly cosmetic
    changes plus security/bug fixes.
-2. **Orion metadata → 0.9.7 (metadata only; not part of any release).** The
+2. **Orion metadata → 0.9.8 (metadata only; not part of any release).** The
    live listing's version already auto-tracks GitHub releases; only the cached
    0.9.5 description, size and screenshots lag. Do not touch Orion as part of a
    GitHub release, and only proceed when the owner explicitly asks for this
    metadata update. Client flow: app detail → three dots → **App Update
    Request**, one field per request, roughly three hours apart. The 0.9.6
    screenshot update was filed 2026-12-11 as #4469 and is awaiting approval;
-   after it lands, update description, size and screenshots for 0.9.7. Never
+   after it lands, update description, size and screenshots for 0.9.8. Never
    a new submission. Template: `../store-submission.md`.
-3. **Store and site screenshots → current look.** `docs/images/` and the
-   `fastlane` captures still show the 0.9.6 look. Recapture from the demo root
-   only, record provenance, and publish nothing until the user approves the
-   images. The set is four: X-ray, deck video, deck images, quarantine.
-   Settings is deliberately dropped because the feedback address must not
-   appear in a store image.
+3. **(Done 2026-12-26) Store and site screenshots → current look.** The four
+   demo-root captures were recaptured on the 0.9.8 debug build (u33 emulator,
+   1080×2210 before the 540-wide web resize), status/navigation bars cropped;
+   `docs/images/`, `fastlane/.../phoneScreenshots/` (4, Settings dropped),
+   `docs/store/uptodown/screenshots/`, `hero.png`, `featureGraphic.png` and the
+   featured image all read 0.9.8 now. The README demo clip was re-recorded on
+   the same demo tree (6.5 s, 720×1474 mp4 and 360×737 gif).
 
 ## Build
 
@@ -290,9 +292,11 @@ shipped mark is a mint tile (`#9BE3B8`) with the glyph in `#0F1113`.
 
 The four `docs/images/` store screenshots and the README clip are captured from
 `demo-media/` on the debug demo root, so they contain no real media or storage
-numbers. The `fastlane` copies are older real-device captures, not the demo-root
-set; they must be replaced before any F-Droid listing uses them, and they remain
-in the public history.
+numbers. They were recaptured for 0.9.8 on 2026-12-26 (demo tree under
+`/sdcard/Movies/ChatSweepDemo`; X-ray, deck video, deck images and quarantine,
+status/navigation bars cropped). The `fastlane` copies are now the same
+demo-root set at 1080×2210 (no longer real-device captures); the old real-device
+files remain in the public history, as do the previous hero and clip.
 
 ### Website
 
@@ -304,7 +308,11 @@ holds the palette and the self-hosted fonts in `docs/fonts/` (OFL);
 
 Per release, update the version, the APK size, the filename in the signature
 command, and replace the screenshots. The page is not generated from this file.
-The 2026-12 mockups are not site assets.
+The 2026-12 mockups are not site assets. Since 2026-12-26 the hero meta and the
+close section show the GitHub release download total; static fallback is
+`1,000+`, and a small inline script sums `download_count` over the public
+releases API (no cookies, no third-party script). README carries the live
+shields.io `downloads` badge and a dated exact number.
 
 ## Security
 
@@ -316,11 +324,11 @@ action.
 
 | Channel | State |
 |---|---|
-| GitHub releases | live, 0.9.7 |
-| Orion Store | live since 2026-12-06; version auto-tracks GitHub releases; 0.9.5 metadata, 0.9.6 screenshot request #4469 awaiting approval; 0.9.7 metadata update owed (owner ask only) |
+| GitHub releases | live, 0.9.8 |
+| Orion Store | live since 2026-12-06; version auto-tracks GitHub releases; 0.9.5 metadata, 0.9.6 screenshot request #4469 awaiting approval; 0.9.8 metadata update owed (owner ask only) |
 | IzzyOnDroid | ruled out — see ADR 0005 |
 | F-Droid | parked; earliest 2027-03-03; recipe at filing |
-| Uptodown | not filed; pack ready in `docs/store/uptodown/` (2026-12-14) |
+| Uptodown | not filed; pack updated for 0.9.8 in `docs/store/uptodown/` (2026-12-26) |
 | Google Play | not attempted; needs a `MANAGE_EXTERNAL_STORAGE` declaration |
 
 F-Droid readiness is a background track: stable Gradle (8.14.7), clean
@@ -606,17 +614,32 @@ Audit against 0.9.8:
   listing metadata is also behind and needs the separate owner-requested
   store-client update (not a GitHub release action).
 
-No public page was changed in this pass; logged only. Recapture shots from the
+No public page was changed in that pass; logged only. Recapture shots from the
 generated demo tree only (never real media), crop status/navigation bars, and
 keep the screenshots refreshed only after the update.
 
+**Resolved 2026-12-26.** README.md and `docs/index.html` now read 0.9.8 and
+carry the download count: shields.io live badge plus a dated **1,018** total on
+README, and a live GitHub releases-API sum (fallback `1,000+`) in the site hero
+and close section. README "What it does", build example, signature filename and
+unit-test count are current. `docs/images/` recaptured from the 0.9.8 debug demo
+tree on u33 (1080×2210 full-res, 540-wide web set); `hero.png` rebuilt from the
+demo X-ray (the old hero leaked a real 11.24 GB storage reading);
+`deck-demo.mp4`/`.gif` re-recorded on 0.9.8. `fastlane` phone screenshots
+replaced with the demo-root set (05 Settings dropped), `featureGraphic.png`
+replaced, `full_description.txt` and changelogs 9/10/11 added; Uptodown pack
+updated for 0.9.8 (screenshots, featured image, description, changelog). Copy on
+README, the site, fastlane and Uptodown names Preview mode, PDF viewing in-app
+with Prev/Next paging, planned future document types, and Oldest first /
+Largest first sorting. Orion metadata is still untouched and remains an
+explicit owner request.
+
 ## Open work
 
-**0. Update the public pages (owner report 2026-12-24, above).** README,
-website, screenshots/hero/demo clip, fastlane metadata/changelogs, Uptodown
-pack, and (on explicit owner request) the Orion listing metadata. Everything
-on the GitHub page and website currently reads as 0.9.6/0.9.7 while the app is
-0.9.8.
+**0. Public pages update (owner report 2026-12-24) — done 2026-12-26.**
+README, website, screenshots/hero/demo clip, fastlane metadata/changelogs and
+Uptodown pack are at 0.9.8. Only the Orion listing metadata remains; it needs
+the separate owner-requested store-client update (not a GitHub release action).
 
 Ranked roughly by value. Items 1–4, 7 and 8 shipped in 0.9.7 on 2026-12-18
 (see the decision above); items 5, 6 and 9–14 remain open, and Exact copies

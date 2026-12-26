@@ -1,0 +1,9 @@
+0.9.6 — the look.
+
+- Deck: the file size is the focal point, with an equal three-button dock.
+- Summary: one reclaimable number, and receipt rows for what moved.
+- Quarantine: rows first with days left, restore on the row itself.
+- First run: "How it works" once per install, always in Settings.
+- Honest totals: an Other row for unknown folders; decimal KB/MB/GB.
+- Expiry: quarantine is checked on every return to the app.
+- Fixes: no previous video frame under the next card; honest empty states; 200% font no longer clips the dock.

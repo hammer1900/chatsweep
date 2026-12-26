@@ -1,15 +1,15 @@
 WhatsApp keeps more of your storage than you can see. ChatSweep shows you where it went, then gets out of the way while you decide what to keep.
 
 X-RAY
-A ranked breakdown of every folder WhatsApp writes: video, images, documents, voice notes, link previews, statuses. Tap one to see how it splits into received, sent and private media. Video is usually three quarters of the total, and the biggest folder is often one that no gallery app will show you.
+A ranked breakdown of every folder WhatsApp writes: video, images, documents, voice notes, link previews, statuses. Tap one to see how it splits into received, sent and private media, and review one section or the whole folder. Totals refresh on a cold start, after changes, or when they are ten minutes old; rescan is always there. Video is usually three quarters of the total, and the biggest folder is often one that no gallery app will show you.
 
 THE DECK
-One file at a time, oldest first. Drag left to trash, drag right to keep, tap to play. The next card is ready before the current one leaves, so nothing feels like it waits on a disk read.
+One file at a time, sorted Oldest first or Largest first — your last choice is remembered. Drag left to trash, drag right to keep, tap to play; the first visit shows a one-time gesture hint. Review a folder as a whole or just its Received, Sent or Private section. Video and audio get a scrubber; PDFs show a page-1 preview and open in a built-in pager; more document types are planned for future updates. Other documents get a type tile. A video this phone cannot decode says so plainly. The next card is ready before the current one leaves, so nothing feels like it waits on a disk read.
 
 Two piles: files you have never seen, and files whose keep has expired. A keep lasts 90 days, not forever. Old keeps come back for a second look, oldest first, so the archive stays honest without turning into a chore. When you are done, Done shows what the visit actually did: kept, trashed, and how much moved to quarantine.
 
 QUARANTINE
-Nothing is deleted straight away. Trashed files move to quarantine, where they can be restored for three days, or purged immediately if you want the space back now. After three days they are deleted automatically, the next time the app opens. The red purge button is the only irreversible action you start, and it asks first.
+Nothing is deleted straight away. Trashed files move to quarantine, grouped by type with thumbnails, where they can be restored for three days, or purged immediately if you want the space back now. Tap a quarantined file to open preview mode with Restore and Close — images, video, audio, text, CSV and PDF are viewable now; PDFs page through with Prev and Next. More document types are planned for future updates. After three days files are deleted automatically, the next time the app opens. The red purge button is the only irreversible action you start, and it asks first.
 
 DUPLICATE BADGE
 Files you keep are fingerprinted. If an identical copy turns up later, the card says so and offers to trash it in one tap. Only compares against files you chose to keep.
@@ -18,6 +18,9 @@ HONEST LIMITS
 - No per-chat numbers. Those live in WhatsApp's message database, which Android keeps out of reach for third-party apps. Any cleaner claiming otherwise without root is guessing.
 - One package, com.whatsapp.
 - No analytics, no accounts, and no internet permission. Your files stay on the device; feedback is a draft your mail app sends only when you press send.
+
+SETTINGS
+How it works, a feedback draft, links to the ChatSweep Discord and GitHub repository, and Forget all decisions. A one-time nudge offers to star the repo.
 
 FEEDBACK
 Settings → Send feedback builds a draft with app version, device model and folder counts. No filenames, no paths, no media. You see and edit it before sending.
