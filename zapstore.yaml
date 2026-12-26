@@ -1,0 +1,32 @@
+repository: https://github.com/hammer1900/chatsweep
+match: '\.apk$'
+
+name: ChatSweep
+summary: See where WhatsApp storage goes, then clear it one file at a time.
+description: |
+  WhatsApp keeps more of your storage than you can see. ChatSweep shows you where it went, then gets out of the way while you decide what to keep.
+
+  **X-Ray**
+  A ranked breakdown of every folder WhatsApp writes: video, images, documents, voice notes, link previews, statuses. Tap one to see how it splits into received, sent and private media.
+
+  **The Deck**
+  One file at a time, oldest first. Drag left to trash, drag right to keep, tap to play.
+
+  **Quarantine**
+  Nothing is deleted straight away. Trashed files move to quarantine, where they can be restored for three days, or purged immediately.
+
+  **Offline and private**
+  No analytics, no accounts, no internet permission. Your files stay on the device.
+
+  Not affiliated with WhatsApp or Meta.
+license: GPL-3.0-or-later
+website: https://hammer1900.github.io/chatsweep/
+tags: [utilities, storage, privacy, whatsapp]
+
+icon: ./docs/images/icon.png
+images:
+  - ./docs/images/01-xray.png
+  - ./docs/images/02-deck-video.png
+  - ./docs/images/03-deck-images.png
+  - ./docs/images/04-quarantine.png
+metadata_sources: [fastlane, github]
